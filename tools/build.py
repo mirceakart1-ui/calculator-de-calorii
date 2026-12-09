@@ -20,8 +20,7 @@ rep('<link rel="preconnect"', '''<meta name="theme-color" content="#ff5a36">
 <meta name="apple-mobile-web-app-title" content="Calorii">
 <link rel="preconnect"''')
 # photos: local blobs via data-pid
-rep('`<img src="/_blob/${i.photo}" alt="" loading="lazy" onerror="this.remove()">`', '`<img data-pid="${i.photo}" alt="">`')
-rep('`<img src="/_blob/${it.photo}" alt="Poza mesei">`', '`<img data-pid="${it.photo}" alt="Poza mesei">`')
+rep('const phImg=(id,alt=\'\')=>`<img src="/_blob/${id}" alt="${esc(alt)}" loading="lazy" onerror="this.remove()">`;', 'const phImg=(id,alt=\'\')=>`<img data-pid="${id}" alt="${esc(alt)}">`;')
 # settings section
 rep('''    <h2>Despre date</h2>
     <p class="hint">Datele se salvează în baza de date a aplicației (colecțiile <b>days</b> și <b>settings</b>), cu datele calendaristice în fusul orar Europe/Bucharest. Pozele se păstrează ca fișiere ale aplicației. Estimările din poză sau descriere sunt aproximative și pot fi corectate înainte de salvare.</p>''',
@@ -42,7 +41,7 @@ rep('''    <h2>Despre date</h2>
     <h2>Instalare pe telefon</h2>
     <button class="btn s" id="instBtn" hidden>Instalează aplicația</button>
     <p class="hint"><b>Android (Chrome):</b> meniul ⋮ → „Instalează aplicația” sau „Adaugă pe ecranul de pornire”.<br><b>iPhone (Safari):</b> butonul Partajare → „Adaugă pe ecranul principal”.<br>După instalare, aplicația pornește și fără internet. Datele calendaristice folosesc fusul orar Europe/Bucharest.</p>''')
-rep('<div class="ver" id="ver">v2.5</div>', '<div class="ver" id="ver">v2.5 web</div>')
+rep('<div class="ver" id="ver">v2.6</div>', '<div class="ver" id="ver">v2.6 web</div>')
 # status texts
 rep("$('sync').textContent='Sincronizat'", "$('sync').textContent='Salvat pe telefon'")
 rep("'Datele nu pot fi încărcate încă. Verifică conexiunea și că ești autentificat în Claude.'", "'Datele locale nu pot fi încărcate. Reîncarcă pagina.'")

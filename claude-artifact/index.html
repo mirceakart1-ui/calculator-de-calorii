@@ -108,6 +108,8 @@ textarea.inp{padding:12px 14px;min-height:76px;resize:vertical}
 .photo{border-radius:18px;overflow:hidden;background:var(--card);margin:6px 0 10px;aspect-ratio:4/3;display:grid;place-items:center}
 .photo img{width:100%;height:100%;object-fit:cover}
 .photo[hidden]{display:none}
+.tph{position:relative;width:100%;height:56px;border-radius:12px;overflow:hidden;display:grid;place-items:center}.tph img,.fr .ic img,.ph64 img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.fr .ic{position:relative;overflow:hidden}.ph64{position:relative;width:64px;height:64px;border-radius:16px;overflow:hidden;flex:none;display:grid;place-items:center;background:var(--tile)}.ph64 svg{width:52px!important;height:52px!important}
 .ver{position:absolute;top:max(2px,env(safe-area-inset-top));left:6px;font-size:10px;line-height:1;color:var(--mut);opacity:.55;pointer-events:none;font-variant-numeric:tabular-nums}
 main{position:relative}
 .est{border:2px solid var(--line);border-radius:16px;padding:10px;margin-top:10px}
@@ -143,7 +145,7 @@ main{position:relative}
 </head>
 <body>
 <main>
-  <div class="ver" id="ver">v2.5</div>
+  <div class="ver" id="ver">v2.6</div>
   <div class="top"><h1>Daily Calories</h1><span class="status" id="sync">Se conectează…</span></div>
   <div class="banner" id="banner" hidden></div>
 
@@ -296,6 +298,8 @@ const TAB='tab-'+Math.random().toString(36).slice(2,10);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const assetOk=id=>typeof id==='string'&&/^[A-Za-z0-9_-]{8,64}$/.test(id);
+const phImg=(id,alt='')=>`<img src="/_blob/${id}" alt="${esc(alt)}" loading="lazy" onerror="this.remove()">`;
+const foodPic=f=>svgI(f.icon||guessIcon(f.name))+(assetOk(f.photo)?phImg(f.photo):'');
 
 function today(){return new Intl.DateTimeFormat('en-CA',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())}
 function addDays(ds,n){const[y,m,d]=ds.split('-').map(Number);return new Date(Date.UTC(y,m-1,d+n)).toISOString().slice(0,10)}
@@ -339,11 +343,12 @@ function updItem(date,id,patch,drop=[]){return enqueue(()=>mutate(dayPath(date),
   c=>itemsOf(c).some(i=>i.id===id&&Object.keys(patch).every(k=>i[k]===patch[k])&&drop.every(k=>!(k in i)))))}
 function delItem(date,id){return enqueue(()=>mutate(dayPath(date),b=>{if(!b)return null;const o=b;o.date=date;o.items=itemsOf(o).filter(i=>i.id!==id);return o},c=>!itemsOf(c).some(i=>i.id===id)))}
 function normS(b){const o=b||{};if(!('dailyTarget' in o))o.dailyTarget=null;if(!Array.isArray(o.customFoods))o.customFoods=[];if(!Array.isArray(o.hidden))o.hidden=[];return o}
+function setFoodPhoto(fid,pid){return setS(s=>{const i=s.customFoods.findIndex(x=>x&&x.id===fid);if(i>=0){const o={...s.customFoods[i]};if(pid)o.photo=pid;else delete o.photo;s.customFoods[i]=o}else if(pid)s.customFoods.push({id:fid,photo:pid});return s},s=>{const x=s.customFoods.find(x=>x&&x.id===fid);return pid?!!(x&&x.photo===pid):!(x&&x.photo)})}
 function setS(fn,verify){return enqueue(()=>mutate('settings/main',b=>fn(normS(b)),c=>verify(normS(c?JSON.parse(JSON.stringify(c)):null))))}
 
 /* ---------- foods ---------- */
 function foods(){const cf=Array.isArray(settings.customFoods)?settings.customFoods:[];const ov=new Map(cf.map(f=>[f&&f.id,f]));
-  const out=PRE.map(p=>ov.has(p.id)?{...p,...ov.get(p.id),unit:p.unit,preset:true,edited:true}:{...p,preset:true});
+  const out=PRE.map(p=>{if(!ov.has(p.id))return{...p,preset:true};const o=ov.get(p.id);return{...p,...o,name:o.name||p.name,kcalPer100:o.kcalPer100??p.kcalPer100,unit:p.unit,preset:true,edited:!!((o.name&&o.name!==p.name)||(o.kcalPer100!=null&&+o.kcalPer100!==p.kcalPer100))}});
   cf.forEach(f=>{if(f&&f.id&&!PRE.some(p=>p.id===f.id))out.push({...f,preset:false})});
   return out.filter(f=>f.name&&FAM[f.unit]&&+f.kcalPer100>=0)}
 const hiddenSet=()=>new Set(Array.isArray(settings.hidden)?settings.hidden:[]);
@@ -355,7 +360,7 @@ function guessIcon(name){const n=norm(name);const pairs=[['pui','pui'],['orez','
 /* ---------- render ---------- */
 function dayItems(d){return itemsOf(days[d]).slice().sort((a,b)=>String(a.t).localeCompare(String(b.t)))}
 const sum=arr=>arr.reduce((s,i)=>s+(+i.kcal||0),0);
-function picHTML(i){return svgI(i.icon||guessIcon(i.name))+(assetOk(i.photo)?`<img src="/_blob/${i.photo}" alt="" loading="lazy" onerror="this.remove()">`:'')}
+function picHTML(i){return svgI(i.icon||guessIcon(i.name))+(assetOk(i.photo)?phImg(i.photo):'')}
 function renderDay(){
   const t=today();$('dTitle').textContent=cur===t?'Azi':cur===addDays(t,-1)?'Ieri':cur===addDays(t,1)?'Mâine':longDate(cur).split(',')[0];
   $('dSub').textContent=longDate(cur).replace(/^[^,]+,\s*/,'');$('dPick').value=cur;
@@ -389,7 +394,7 @@ function renderStats(){
 }
 function renderFoods(){
   const qq=norm($('fSearch').value.trim()),h=hiddenSet();const fs=foods().filter(f=>!qq||norm(f.name).includes(qq)).sort((a,b)=>a.name.localeCompare(b.name,'ro'));
-  const row=f=>`<li><div class="fr"><span class="ic">${svgI(f.icon||guessIcon(f.name))}</span><div><div class="n">${esc(f.name)}${f.preset?'':'<span class="tag">personal</span>'}${f.edited?'<span class="tag">editat</span>':''}</div><div class="m num">${fmtN(f.kcalPer100)} kcal ${per(f)}</div></div>
+  const row=f=>`<li><div class="fr"><span class="ic">${foodPic(f)}</span><div><div class="n">${esc(f.name)}${f.preset?'':'<span class="tag">personal</span>'}${f.edited?'<span class="tag">editat</span>':''}</div><div class="m num">${fmtN(f.kcalPer100)} kcal ${per(f)}</div></div>
     <button class="sb" data-e="${esc(f.id)}">Editează</button><button class="sb" data-h="${esc(f.id)}">${h.has(f.id)?'Arată':'Ascunde'}</button></div></li>`;
   const vis=fs.filter(f=>!h.has(f.id)),hid=fs.filter(f=>h.has(f.id));
   $('foodList').innerHTML=vis.map(row).join('')||'<li style="border:0;padding-top:12px"><div class="empty">Niciun aliment găsit.</div></li>';
@@ -438,7 +443,7 @@ function openAdd(){
   $('sheet').querySelector('h3').textContent='Adaugă — '+longDate(cur).replace(/ \d{4}$/,'');
   bindMeal('mc');
   const draw=()=>{const qq=norm($('aSearch').value.trim()),h=hiddenSet();const fs=foods().filter(f=>!h.has(f.id)&&(!qq||norm(f.name).includes(qq)));
-    $('aGrid').innerHTML=fs.map(f=>`<button class="tl" data-f="${esc(f.id)}">${svgI(f.icon||guessIcon(f.name))}<b>${esc(f.name.replace(/\s*\(.*\)$/,''))}</b><span class="num">${fmtN(f.kcalPer100)} kcal/${f.unit==='buc'?'buc':'100 '+f.unit}</span></button>`).join('')||'<div class="empty" style="grid-column:1/-1">Niciun rezultat. Folosește introducerea manuală sau descrierea.</div>'};
+    $('aGrid').innerHTML=fs.map(f=>`<button class="tl" data-f="${esc(f.id)}">${assetOk(f.photo)?`<span class="tph">${foodPic(f)}</span>`:svgI(f.icon||guessIcon(f.name))}<b>${esc(f.name.replace(/\s*\(.*\)$/,''))}</b><span class="num">${fmtN(f.kcalPer100)} kcal/${f.unit==='buc'?'buc':'100 '+f.unit}</span></button>`).join('')||'<div class="empty" style="grid-column:1/-1">Niciun rezultat. Folosește introducerea manuală sau descrierea.</div>'};
   draw();$('aSearch').oninput=draw;
   $('aGrid').onclick=e=>{const b=e.target.closest('[data-f]');if(b)addForm(foods().find(f=>f.id===b.dataset.f))};
   $('aManual').onclick=()=>addForm(null);
@@ -448,7 +453,7 @@ function openAdd(){
 function addForm(food){
   const units=food?FAM[food.unit]:UNITS;const quick=food?(food.unit==='buc'?[1,2,3,4]:food.unit==='ml'?[100,200,250,330,500]:[50,100,150,200,250]):[];
   let icon=food?(food.icon||guessIcon(food.name)):'farfurie',photo=null;
-  openSheet(`<div class="big-ic" id="fIcBox">${svgI(icon)}<div><h3 style="margin:0">${food?esc(food.name):'Aliment manual'}</h3>${food?`<p class="hint num" style="margin:0">${fmtN(food.kcalPer100)} kcal ${per(food)}</p>`:''}</div></div>
+  openSheet(`<div class="big-ic" id="fIcBox"><span class="ph64">${food?foodPic(food):svgI(icon)}</span><div><h3 style="margin:0">${food?esc(food.name):'Aliment manual'}</h3>${food?`<p class="hint num" style="margin:0">${fmtN(food.kcalPer100)} kcal ${per(food)}</p>`:''}</div></div>
   <div style="margin-top:12px">${mealChips('mc2')}</div>
   ${food?'':'<label for="fName">Nume aliment</label><input class="inp" id="fName" autocomplete="off"><label>Pictogramă</label><div class="igrid" id="fIcons"></div>'}
   <div class="row2"><div><label for="fQty">Cantitate</label><span class="suf" id="fQs" data-u="${units[0]}"><input class="inp num" id="fQty" type="number" inputmode="decimal" min="0" step="any" value="${food?(food.unit==='buc'?1:100):''}"></span></div>
@@ -459,6 +464,7 @@ function addForm(food){
   ${food?'<p class="hint">Calculat automat din cantitate. Poți scrie altă valoare.</p>'+LEG:`<label class="chk"><input type="checkbox" id="fSave"> Salvează ca aliment personalizat</label>
   <div id="fSaveBox" hidden><label for="fPer">kcal per 100 g / 100 ml (sau per bucată)</label><input class="inp num" id="fPer" type="number" inputmode="decimal" min="0" step="any"><p class="hint">Introdu valoarea de pe etichetă.</p></div>`}
   <div class="photo" id="fPhoto" hidden></div>
+  ${food&&!assetOk(food.photo)?`<label class="chk" id="fUseBox" hidden><input type="checkbox" id="fUse" checked> Folosește poza și ca imagine pentru „${esc(food.name)}”</label>`:''}
   <div class="row2" style="margin-top:12px"><button class="btn s" id="fCam">Adaugă poză</button><button class="btn s" id="fGal">Din galerie</button></div>
   <div class="acts"><button class="btn" id="fOk">Adaugă</button><button class="btn s" id="fCancel">Înapoi</button></div>`);
   bindMeal('mc2');
@@ -472,18 +478,18 @@ function addForm(food){
     $('fSave').onchange=()=>$('fSaveBox').hidden=!$('fSave').checked;
     const auto=()=>{const p=numv('fPer'),qq=numv('fQty'),u=$('fUnit').value;if($('fSave').checked&&p>=0&&qq>0&&!touched){$('fKcal').value=u==='buc'?Math.round(qq*p):Math.round(qq*MUL[u]/100*p)}};
     $('fPer').oninput=auto;$('fQty').addEventListener('input',auto);$('fUnit').addEventListener('change',auto)}
-  let purl=null;const setP=b=>{photo=b;if(purl)URL.revokeObjectURL(purl);purl=URL.createObjectURL(b);$('fPhoto').hidden=false;$('fPhoto').innerHTML=`<img src="${purl}" alt="Poza mesei">`};
+  let purl=null;const setP=b=>{photo=b;if(purl)URL.revokeObjectURL(purl);purl=URL.createObjectURL(b);$('fPhoto').hidden=false;if($('fUseBox'))$('fUseBox').hidden=false;$('fPhoto').innerHTML=`<img src="${purl}" alt="Poza mesei">`};
   sheetCleanup=()=>{if(purl)URL.revokeObjectURL(purl)};
   $('fCam').onclick=()=>pickPhoto(true,setP);$('fGal').onclick=()=>pickPhoto(false,setP);
   $('fCancel').onclick=openAdd;
   $('fOk').onclick=async()=>{const name=food?food.name:$('fName').value.trim(),qty=numv('fQty'),unit=$('fUnit').value,kcal=Math.round(numv('fKcal'));
     if(!name)return toast('Scrie numele alimentului');if(!(qty>0))return toast('Cantitatea trebuie să fie mai mare decât 0');if(!(kcal>=0))return toast('Introdu caloriile');
     const item={id:newId(),name,quantity:qty,unit,kcal,t:nowISO(),meal:selMeal,icon};if(food&&unit==='buc'&&food.pieceG)item.pieceG=food.pieceG;const d=cur;$('fOk').disabled=true;
-    const saveCustom=!food&&$('fSave').checked?numv('fPer'):NaN;const ph=photo;
+    const saveCustom=!food&&$('fSave').checked?numv('fPer'):NaN;const ph=photo;const useAsFood=!!(food&&$('fUse')&&$('fUse').checked);
     closeSheet();
     if(saveCustom>=0){const fu=unit==='kg'?'g':unit==='L'?'ml':unit;const nf={id:'c-'+newId(),name,kcalPer100:saveCustom,unit:fu,icon};
       run(setS(s=>{s.customFoods=[...s.customFoods,nf];return s},s=>s.customFoods.some(f=>f.id===nf.id)),null)}
-    if(ph){toast('Se încarcă poza…');const pid=await uploadPhoto(ph);if(pid)item.photo=pid}
+    if(ph){toast('Se încarcă poza…');const pid=await uploadPhoto(ph);if(pid){item.photo=pid;if(useAsFood)run(setFoodPhoto(food.id,pid),null)}}
     await run(addItem(d,item),'Adăugat: '+name)};
 }
 
@@ -561,7 +567,7 @@ function openItem(id){
   const it=itemsOf(days[cur]).find(i=>i.id===id);if(!it)return;const d=cur;selMeal=MN[it.meal]?it.meal:mealFor(hourOf(it.t));
   let icon=IC[it.icon]?it.icon:guessIcon(it.name),newPhoto=null,dropPhoto=false,purl=null;
   openSheet(`<h3>Modifică înregistrarea</h3><p class="hint" style="margin-top:-4px">${esc(longDate(d))} · ${esc(hm(it.t))}${it.ai?' · estimat':''}</p>
-  <div class="photo" id="ePhoto"${assetOk(it.photo)?'':' hidden'}>${assetOk(it.photo)?`<img src="/_blob/${it.photo}" alt="Poza mesei">`:''}</div>
+  <div class="photo" id="ePhoto"${assetOk(it.photo)?'':' hidden'}>${assetOk(it.photo)?phImg(it.photo,'Poza mesei'):''}</div>
   <div class="row2"><button class="btn s" id="eCam">${assetOk(it.photo)?'Schimbă poza':'Adaugă poză'}</button><button class="btn s" id="eGal">Din galerie</button></div>
   <button class="btn s" id="eNoPh" style="margin-top:10px"${assetOk(it.photo)?'':' hidden'}>Scoate poza</button>
   <div style="margin-top:12px">${mealChips('mc4')}</div>
@@ -601,6 +607,10 @@ function openFood(id){
   const f=id?foods().find(x=>x.id===id):null;const isPre=f&&f.preset;let icon=f?(f.icon||guessIcon(f.name)):'farfurie';
   openSheet(`<h3>${f?'Editează alimentul':'Aliment personalizat nou'}</h3>
   <label for="gName">Nume</label><input class="inp" id="gName" value="${f?esc(f.name):''}" autocomplete="off">
+  <label>Poză (opțional — înlocuiește pictograma)</label>
+  <div class="photo" id="gPhoto"${f&&assetOk(f.photo)?'':' hidden'}>${f&&assetOk(f.photo)?phImg(f.photo,'Poza alimentului'):''}</div>
+  <div class="row2"><button class="btn s" id="gCam">${f&&assetOk(f.photo)?'Schimbă poza':'Fă o poză'}</button><button class="btn s" id="gGal">Din galerie</button></div>
+  <button class="btn s" id="gNoPh" style="margin-top:10px"${f&&assetOk(f.photo)?'':' hidden'}>Scoate poza (revine pictograma)</button>
   <label>Pictogramă</label><div class="igrid" id="gIcons"></div>
   <div class="row2"><div><label for="gUnit">Valoare per</label><select class="inp" id="gUnit"${isPre?' disabled':''}>${[['g','100 g'],['ml','100 ml'],['buc','1 bucată']].map(([v,l])=>`<option value="${v}"${f&&f.unit===v?' selected':''}>${l}</option>`).join('')}</select></div>
   <div><label for="gK">kcal</label><input class="inp num" id="gK" type="number" inputmode="decimal" min="0" step="any" value="${f?esc(f.kcalPer100):''}"></div></div>
@@ -608,10 +618,15 @@ function openFood(id){
   <div class="acts"><button class="btn" id="gOk">Salvează</button>${f&&f.edited?'<button class="btn s" id="gReset">Revino la valoarea presetată</button>':''}${f&&!isPre?'<button class="btn d" id="gDel">Șterge alimentul</button>':''}<button class="btn s" id="gCancel">Închide</button></div>`);
   const drawIc=()=>{$('gIcons').innerHTML=ICK.map(k=>`<button class="tl" data-i="${k}" aria-pressed="${k===icon}" aria-label="${k}">${svgI(k)}</button>`).join('')};drawIc();
   $('gIcons').onclick=e=>{const b=e.target.closest('[data-i]');if(b){icon=b.dataset.i;drawIc()}};
+  let gNew=null,gDrop=false,gUrl=null;sheetCleanup=()=>{if(gUrl)URL.revokeObjectURL(gUrl)};
+  const gSet=b=>{gNew=b;gDrop=false;if(gUrl)URL.revokeObjectURL(gUrl);gUrl=URL.createObjectURL(b);$('gPhoto').hidden=false;$('gPhoto').innerHTML=`<img src="${gUrl}" alt="Poza alimentului">`;$('gNoPh').hidden=false};
+  $('gCam').onclick=()=>pickPhoto(true,gSet);$('gGal').onclick=()=>pickPhoto(false,gSet);
+  $('gNoPh').onclick=()=>{gNew=null;gDrop=true;$('gPhoto').hidden=true;$('gPhoto').innerHTML='';$('gNoPh').hidden=true};
   $('gCancel').onclick=closeSheet;
   $('gOk').onclick=async()=>{const name=$('gName').value.trim(),k=numv('gK'),unit=$('gUnit').value;if(!name)return toast('Scrie numele');if(!(k>=0))return toast('Introdu valoarea kcal');
-    const nf={id:f?f.id:'c-'+newId(),name,kcalPer100:k,unit,icon};closeSheet();
-    await run(setS(s=>{const i=s.customFoods.findIndex(x=>x&&x.id===nf.id);if(i>=0)s.customFoods[i]={...s.customFoods[i],...nf};else s.customFoods.push(nf);return s},
+    const nf={id:f?f.id:'c-'+newId(),name,kcalPer100:k,unit,icon};const np=gNew,dp=gDrop;closeSheet();
+    if(np){toast('Se încarcă poza…');const pid=await uploadPhoto(np);if(pid)nf.photo=pid}
+    await run(setS(s=>{const i=s.customFoods.findIndex(x=>x&&x.id===nf.id);if(i>=0)s.customFoods[i]={...s.customFoods[i],...nf};else s.customFoods.push(nf);if(dp){const j=s.customFoods.findIndex(x=>x&&x.id===nf.id);if(j>=0)delete s.customFoods[j].photo}return s},
       s=>s.customFoods.some(x=>x&&x.id===nf.id&&x.kcalPer100===nf.kcalPer100&&x.name===nf.name&&x.icon===nf.icon)),'Aliment salvat')};
   if($('gReset'))$('gReset').onclick=async()=>{closeSheet();await run(setS(s=>{s.customFoods=s.customFoods.filter(x=>x&&x.id!==f.id);return s},s=>!s.customFoods.some(x=>x&&x.id===f.id)),'Valoare presetată restaurată')};
   if($('gDel'))$('gDel').onclick=async()=>{if(!await confirmDel('Ștergi alimentul?',`„${f.name}” va fi șters definitiv din lista ta. Înregistrările existente din jurnal rămân.`))return;

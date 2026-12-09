@@ -90,6 +90,7 @@ Cale: `settings/main`
 | `customFoods[].kcalPer100` | number | kcal per 100 g (`unit: "g"`), per 100 ml (`unit: "ml"`), sau **per bucată** (`unit: "buc"`) |
 | `customFoods[].unit` | string | Unitatea de bază: `g`, `ml` sau `buc` |
 | `customFoods[].icon` | string, opțional | ID-ul pictogramei |
+| `customFoods[].photo` | string, opțional | ID-ul pozei reale a alimentului (înlocuiește pictograma). O intrare cu ID `p-...` poate conține doar câmpurile suprascrise, de ex. `{ "id": "p-orez", "photo": "…" }` |
 | `hidden` | string[] | ID-uri de alimente (presetate sau personalizate) ascunse din listă |
 
 Documentul poate lipsi la început; aplicația îl tratează ca `{ dailyTarget: null, customFoods: [], hidden: [] }`.
