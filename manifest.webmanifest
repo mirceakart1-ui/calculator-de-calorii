@@ -3,7 +3,7 @@
   "short_name": "Calorii",
   "description": "Contor de calorii pe telefon: pictograme, poză, estimare AI, date salvate local.",
   "lang": "ro",
-  "start_url": "./",
+  "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
