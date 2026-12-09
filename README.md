@@ -37,6 +37,8 @@ Activ la: https://mirceakart1-ui.github.io/calculator-de-calorii/
 
 În aplicație: **Setări → Motoare AI**. Poți conecta toate trei deodată: lipești cheia fiecăruia, apeși **Testează**, alegi **Motorul principal** și **Salvează motoarele**. Cu opțiunea „încearcă automat celelalte”, dacă motorul principal nu răspunde (cheie greșită, credit epuizat, server căzut), estimarea trece la următorul. Mesajul estimării arată ce motor a răspuns.
 
+**Mai multe chei per motor:** în fiecare card, „+ Adaugă altă cheie (alt cont)” (lipește din clipboard). Ordinea la o estimare: cheile motorului principal (pornind de la ultima care a mers), apoi motoarele următoare.
+
 **Cel mai simplu: OpenRouter.** Apeși **Conectează-te**, intri pe OpenRouter (cu Google sau email), apeși **Authorize** și aplicația primește automat cheia. Din același cont folosești modele Claude, GPT sau Gemini (câmpul Model, ex. `~anthropic/claude-haiku-latest`, `~anthropic/claude-sonnet-latest`, `~openai/gpt-sol-latest`). Necesită credit la https://openrouter.ai/settings/credits.
 
 | Furnizor | Unde obții cheia | Model implicit |

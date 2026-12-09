@@ -7,8 +7,10 @@ let opened=null;
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&opened){const c=document.querySelector(`#aiCards [data-p="${opened}"]`);if(c){c.querySelector('[data-tip]').hidden=false;c.scrollIntoView({block:'center',behavior:'smooth'})}opened=null}});
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function cards(){const c=D.cfg();$('aiCards').innerHTML=Object.entries(D.PROV).map(([p,P])=>{const k=c.keys[p]||{};return `<div class="est" data-p="${p}" style="margin-top:12px">
-  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>${esc(P.name)}</b><span class="hint" data-st style="margin:0">${k.key?'conectat':'neconectat'}</span></div>
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>${esc(P.name)}</b><span class="hint" data-st style="margin:0">${k.key?'conectat'+((k.more||[]).length?' · '+(1+(k.more||[]).length)+' chei':''):'neconectat'}</span></div>
   <div class="row2" style="margin-top:10px"><button class="btn" data-get>${P.login?'Conectează-te ↗':'Obține cheia ↗'}</button><button class="btn s" data-paste>Lipește cheia</button></div>
+  <div data-more>${(k.more||[]).map((x,i)=>`<div style="display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center;margin-top:8px"><span class="hint num" style="margin:0">Cheia ${i+2}: ${esc(mask(x))} <span data-xs="${i}"></span></span><button class="sb" data-xt="${i}">Testează</button><button class="sb" data-xd="${i}" aria-label="Șterge cheia ${i+2}">✕</button></div>`).join('')}</div>
+  <button class="sb" data-addk style="margin-top:8px;width:100%"${k.key?'':' hidden'}>+ Adaugă altă cheie (alt cont)</button>
   <p class="hint" data-tip hidden style="font-weight:600;color:var(--acc)">Ai copiat cheia? Apasă „Lipește cheia”.</p>
   <p class="hint">${esc(P.how)}</p>
   <details style="margin-top:6px"><summary class="hint" style="cursor:pointer;min-height:32px">Introducere manuală și model</summary>
@@ -16,12 +18,14 @@ function cards(){const c=D.cfg();$('aiCards').innerHTML=Object.entries(D.PROV).m
   <label>Model (opțional)</label><input class="inp" data-m ${P.models?`list="dl-${p}"`:''} autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${esc(P.model)}" value="${esc(k.model||'')}" aria-label="Model ${esc(P.name)}">${P.models?`<datalist id="dl-${p}">${P.models.map(m=>`<option value="${esc(m)}">`).join('')}</datalist><p class="hint">Exemple: ${P.models.map(esc).join(', ')}. Lista completă: openrouter.ai/models</p>`:''}
   <div class="row2" style="margin-top:10px"><button class="btn s" data-test>Testează</button><button class="btn s" data-clear>Deconectează</button></div></details></div>`}).join('');
   $('aiFb').checked=c.fallback!==false;actives(c.active);state()}
-function read(){const c=D.cfg();const keys={};document.querySelectorAll('#aiCards [data-p]').forEach(el=>{const key=el.querySelector('[data-k]').value.trim(),model=el.querySelector('[data-m]').value.trim();if(key)keys[el.dataset.p]={key,model}});
+const mask=k=>k.length>12?k.slice(0,6)+'…'+k.slice(-4):'…';
+function read(){const c=D.cfg();const keys={};document.querySelectorAll('#aiCards [data-p]').forEach(el=>{const p=el.dataset.p,key=el.querySelector('[data-k]').value.trim(),model=el.querySelector('[data-m]').value.trim(),more=((c.keys[p]||{}).more||[]).filter(x=>x&&x!==key);
+  if(key)keys[p]={key,model,more};else if(more.length)keys[p]={key:more[0],model,more:more.slice(1)}});
   return{active:$('aiActive').value||c.active,fallback:$('aiFb').checked,keys}}
 function actives(sel){const keys=[...document.querySelectorAll('#aiCards [data-p]')].filter(el=>el.querySelector('[data-k]').value.trim()).map(el=>el.dataset.p);
   $('aiActive').innerHTML=keys.length?keys.map(p=>`<option value="${p}"${p===sel?' selected':''}>${esc(D.PROV[p].name)}</option>`).join(''):'<option value="">— conectează un motor mai sus —</option>'}
 function state(){const c=D.cfg(),o=D.order(c);$('aiState').textContent=o.length?'Activ: '+o.map((p,i)=>(i?'apoi ':'')+D.PROV[p].name).join(', '):'Niciun motor AI conectat. Estimarea din poză și din descriere este oprită.'}
-$('aiCards').addEventListener('input',e=>{if(e.target.matches('[data-k]')){actives($('aiActive').value);const st=e.target.closest('[data-p]').querySelector('[data-st]');st.style.color='';st.textContent=e.target.value.trim()?'conectat (netestat)':'neconectat'}});
+$('aiCards').addEventListener('input',e=>{if(e.target.matches('[data-k]')){actives($('aiActive').value);const st=e.target.closest('[data-p]').querySelector('[data-st]');st.style.color='';st.textContent=e.target.value.trim()?'conectat (netestat)':'neconectat';e.target.closest('[data-p]').querySelector('[data-addk]').hidden=!e.target.value.trim()}});
 $('aiCards').addEventListener('click',async e=>{const card=e.target.closest('[data-p]');if(!card)return;const p=card.dataset.p,inp=card.querySelector('[data-k]'),stEl=card.querySelector('[data-st]');
   if(e.target.closest('[data-get]')&&D.PROV[p].login){await orLogin();return}
   if(e.target.closest('[data-get]')){opened=p;const w=window.open(D.PROV[p].keyUrl,'dc-key','popup,width=520,height=760');if(!w)location.href=D.PROV[p].keyUrl;card.querySelector('[data-tip]').hidden=false;return}
@@ -31,13 +35,24 @@ $('aiCards').addEventListener('click',async e=>{const card=e.target.closest('[da
     if(!who&&!/^[\x21-\x7e]{20,}$/.test(t))return say('Textul copiat nu pare o cheie API. Copiază din nou cheia.');
     const target=who?document.querySelector(`#aiCards [data-p="${who}"]`):card;
     if(who&&who!==p)say('Cheia este pentru '+D.PROV[who].name+' — am pus-o acolo.');
+    const tp=target.dataset.p,c0=D.cfg(),cur=c0.keys[tp]||{};
+    if(t===cur.key||(cur.more||[]).includes(t))return say('Cheia aceasta este deja salvată.');
+    if(cur.key&&target.querySelector('[data-k]').value.trim()){cur.more=[...(cur.more||[]),t];c0.keys[tp]=cur;D.saveCfg(c0);cards();
+      const i=cur.more.length-1;say('Adăugată ca cheia '+(i+2)+' pentru '+D.PROV[tp].name);document.querySelector(`#aiCards [data-p="${tp}"] [data-xt="${i}"]`).click();return}
     target.querySelector('[data-k]').value=t;target.querySelector('[data-tip]').hidden=true;actives($('aiActive').value||who||p);
     target.querySelector('[data-test]').click();return}
+  if(e.target.closest('[data-addk]')){card.querySelector('[data-paste]').click();return}
+  const xt=e.target.closest('[data-xt]'),xd=e.target.closest('[data-xd]');
+  if(xd){const c=D.cfg();const k=c.keys[p]||{};k.more=(k.more||[]).filter((_,i)=>i!==+xd.dataset.xd);c.keys[p]=k;D.saveCfg(c);cards();return say('Cheie ștearsă')}
+  if(xt){const c=D.cfg();const key=((c.keys[p]||{}).more||[])[+xt.dataset.xt];const st=card.querySelector(`[data-xs="${xt.dataset.xt}"]`);if(!key)return;xt.disabled=true;st.textContent='· se testează…';st.style.color='';
+    try{await D.ask('Răspunde doar cu JSON: {"ok":true}',{only:p,key});st.textContent='· funcționează';st.style.color='var(--ok)'}
+    catch(err){st.textContent='· '+(err&&err.code==='bad_key'?'cheie respinsă':err&&err.code==='rate_limited'?'limită/credit epuizat':err&&err.code==='network'?'fără conexiune':'eroare');st.style.color='var(--bad)'}
+    finally{xt.disabled=false}return}
   if(e.target.closest('[data-show]')){inp.type=inp.type==='password'?'text':'password';e.target.textContent=inp.type==='password'?'Arată':'Ascunde'}
   if(e.target.closest('[data-clear]')){inp.value='';card.querySelector('[data-m]').value='';const c=read();D.saveCfg(c);actives(c.active);state();stEl.textContent='neconectat';say(D.PROV[p].name+' deconectat')}
   if(e.target.closest('[data-test]')){const key=inp.value.trim();if(!key)return say('Lipește cheia API');const b=e.target.closest('[data-test]');b.disabled=true;card.querySelector('details').open=false;stEl.textContent='se testează…';
     const old=D.cfg();const c=read();c.keys[p]={key,model:card.querySelector('[data-m]').value.trim()};D.saveCfg(c);
-    try{await D.ask('Răspunde doar cu JSON: {"ok":true}',{only:p});stEl.textContent='funcționează';stEl.style.color='var(--ok)';const had=D.order(old).length;actives(had?($('aiActive').value||p):p);D.saveCfg(read());state();say(D.PROV[p].name+' conectat și salvat')}
+    try{await D.ask('Răspunde doar cu JSON: {"ok":true}',{only:p,key});stEl.textContent='funcționează';stEl.style.color='var(--ok)';card.querySelector('[data-addk]').hidden=false;const had=D.order(old).length;actives(had?($('aiActive').value||p):p);D.saveCfg(read());state();say(D.PROV[p].name+' conectat și salvat')}
     catch(err){D.saveCfg(old);stEl.textContent='eroare: '+(err&&err.code==='bad_key'?'cheie respinsă':err&&err.code==='bad_request'?'model invalid':err&&err.code==='network'?'fără conexiune':err&&err.code==='rate_limited'?'limită/credit epuizat':'nu răspunde');stEl.style.color='var(--bad)'}
     finally{b.disabled=false}}});
 $('aiSave').onclick=()=>{const c=read();if(c.active&&!c.keys[c.active])c.active=Object.keys(c.keys)[0]||'';D.saveCfg(c)?say(Object.keys(c.keys).length?'Motoare salvate':'Toate motoarele deconectate'):say('Nu s-a putut salva');actives(c.active);state()};

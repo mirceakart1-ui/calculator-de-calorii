@@ -53,7 +53,7 @@ const PROV={
 function cfg(){let c={};try{c=JSON.parse(localStorage.getItem('dc-ai')||'{}')||{}}catch(e){}
   if(c.provider&&!c.keys){c={active:c.provider,fallback:true,keys:{[c.provider]:{key:c.key||'',model:c.model||''}}}}
   c.keys=c.keys&&typeof c.keys==='object'?c.keys:{};if(!('fallback' in c))c.fallback=true;return c}
-const hasKey=(c,p)=>!!(c.keys[p]&&c.keys[p].key);
+const hasKey=(c,p)=>!!(c.keys[p]&&(c.keys[p].key||(c.keys[p].more||[]).length));
 function order(c){const all=Object.keys(PROV).filter(p=>hasKey(c,p));const first=hasKey(c,c.active)?c.active:all[0];if(!first)return[];return c.fallback?[first,...all.filter(p=>p!==first)]:[first]}
 function saveCfg(c){try{localStorage.setItem('dc-ai',JSON.stringify(c));return true}catch(e){return false}}
 const b64=blob=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(blob)});
@@ -64,10 +64,19 @@ function parseJSON(t){t=String(t||'').trim();try{return JSON.parse(t)}catch(e){}
 let last=null;
 const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 async function ask(prompt,o={}){const c=cfg();const ord=o.only?[o.only]:order(c);if(!ord.length)throw{code:'no_key',message:'Niciun motor AI configurat'};
-  let err=null;for(const p of ord){const k=c.keys[p]||{};if(!k.key&&!o.only){continue}
+  let err=null;for(const p of ord){const k=c.keys[p]||{};
+    let keyList=o.key?[o.key]:[k.key,...(Array.isArray(k.more)?k.more:[])].filter(Boolean);if(!keyList.length)continue;
+    const gk=+lsGet('dc-okk-'+p)||0;if(!o.key&&gk>0&&gk<keyList.length)keyList=[keyList[gk],...keyList.filter((_,i)=>i!==gk)];
     let models=k.model?[k.model.trim()]:(PROV[p].free||[PROV[p].model]);const good=lsGet('dc-ok-'+p);if(!k.model&&good&&models.includes(good))models=[good,...models.filter(x=>x!==good)];
-    for(const m of models){try{const t=await askOne(p,k.key||'',m,prompt,o);last=p;if(!k.model)lsSet('dc-ok-'+p,m);return t}
-      catch(e){if(e&&e.code==='cancelled')throw e;err=e;if(e)e.provider=PROV[p].name;if(!(e&&(e.code==='bad_request'||e.code==='rate_limited')))break}}}
+    let stop=false;
+    for(const key of keyList){
+      for(const m of models){try{const t=await askOne(p,key,m,prompt,o);last=p;if(!k.model)lsSet('dc-ok-'+p,m);if(!o.key){const all=[k.key,...(k.more||[])];lsSet('dc-okk-'+p,String(Math.max(0,all.indexOf(key))))}return t}
+        catch(e){if(e&&e.code==='cancelled')throw e;err=e;if(e)e.provider=PROV[p].name;
+          if(e&&e.code==='bad_key')break;            // next key
+          if(e&&e.code==='network'){stop=true;break}  // no internet: no point trying more keys
+          if(!(e.code==='bad_request'||e.code==='rate_limited'))break}}
+      if(stop)break}
+  }
   throw err||{code:'no_key',message:'Niciun motor AI configurat'}}
 async function askOne(provider,key,model,prompt,{signal,images}={}){
   const c={provider,key};
