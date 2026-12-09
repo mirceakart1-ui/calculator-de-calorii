@@ -110,6 +110,19 @@ textarea.inp{padding:12px 14px;min-height:76px;resize:vertical}
 .photo{border-radius:18px;overflow:hidden;background:var(--card);margin:6px 0 10px;aspect-ratio:4/3;display:grid;place-items:center}
 .photo img{width:100%;height:100%;object-fit:cover}
 .photo[hidden]{display:none}
+.seg[hidden]{display:none}
+.flist{list-style:none;margin:6px 0 0;padding:0}
+.flist li{display:grid;grid-template-columns:minmax(0,1fr) 48px;align-items:center;gap:8px;padding:6px 0}
+.frow{display:grid;grid-template-columns:60px minmax(0,1fr);gap:2px 12px;align-items:center;text-align:left;width:100%;min-height:64px}
+.circ{grid-row:span 2;position:relative;width:60px;height:60px;border-radius:50%;overflow:hidden;background:var(--card);display:grid;place-items:center}
+.circ svg{width:42px;height:42px}.circ img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.circ:has(img.cut) svg,.tph:has(img.cut) svg{display:none}
+.circ img.cut{object-fit:contain;padding:4px;background:transparent;mix-blend-mode:multiply}
+:root[data-theme=dark] .circ:has(img.cut){background:#fff}:root[data-theme=dark] .circ img.cut{mix-blend-mode:normal}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .circ:has(img.cut){background:#fff}:root:not([data-theme=light]) .circ img.cut{mix-blend-mode:normal}}
+.frow .nm{font-weight:700;font-size:17px;align-self:end;overflow-wrap:anywhere}.frow .pt{font-size:14px;color:var(--mut);align-self:start}
+.plus{width:48px;height:48px;border-radius:50%;background:var(--card);font-size:26px;font-weight:600;line-height:1}
+.plus:active{background:var(--acc);color:#fff}
+.toast button{margin-left:12px;color:var(--acc);font-weight:800;min-height:32px}
 .tph{position:relative;width:100%;height:72px;border-radius:12px;overflow:hidden;display:grid;place-items:center}.tph img,.fr .ic img,.ph64 img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .fr .ic{position:relative;overflow:hidden}.ph64{position:relative;width:64px;height:64px;border-radius:16px;overflow:hidden;flex:none;display:grid;place-items:center;background:var(--tile)}.ph64 svg{width:52px!important;height:52px!important}
 .ver{position:absolute;top:max(2px,env(safe-area-inset-top));left:6px;font-size:10px;line-height:1;color:var(--mut);opacity:.55;pointer-events:none;font-variant-numeric:tabular-nums}
@@ -147,7 +160,7 @@ main{position:relative}
 </head>
 <body>
 <main>
-  <div class="ver" id="ver">v2.11</div>
+  <div class="ver" id="ver">v2.13</div>
   <div class="top"><h1>Daily Calories</h1><span class="status" id="sync">Se conectează…</span></div>
   <div class="banner" id="banner" hidden></div>
 
@@ -166,7 +179,7 @@ main{position:relative}
     </div></div>
     <div class="quick">
       <button class="qb" id="qCam"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Poză</button>
-      <button class="qb" id="qPick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M9 3v18"/></svg>Pictograme</button>
+      <button class="qb" id="qPick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>Alimente</button>
       <button class="qb" id="qTxt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h11M4 18h7"/><path d="M17 15l2 2 3-4"/></svg>Descrie</button>
     </div>
     <div id="meals"></div>
@@ -283,6 +296,10 @@ const PRE=[
  ['p-bere','Bere',43,'ml','bere'],['p-vin','Vin roșu',85,'ml','vin']
 ].map(([id,name,kcalPer100,unit,icon])=>({id,name,kcalPer100,unit,icon,...(id==='p-oua'?{pieceG:50}:{})}));
 const UNITS=['g','kg','ml','L','buc'];
+const DEFQ={'p-pui':150,'p-orez':150,'p-cartofi':200,'p-paste':200,'p-oua':2,'p-paine':50,'p-lapte':250,'p-iaurt':150,'p-branza':50,'p-mere':180,'p-pere':180,'p-banane':120,'p-legume':200,'p-fructe':150,'p-ulei':10,'p-ovaz':50,
+ 'p-porc':150,'p-vita':150,'p-peste':150,'p-rosii':150,'p-castraveti':150,'p-morcovi':100,'p-salata':100,'p-ciorba':350,'p-mamaliga':200,'p-fasole':200,'p-pizza':250,'p-struguri':150,'p-portocale':180,'p-nuci':30,
+ 'p-ciocolata':25,'p-inghetata':100,'p-cafea':200,'p-suc':250,'p-bere':500,'p-vin':150};
+const defQ=f=>DEFQ[f.id]||(f.unit==='buc'?1:100);
 const UL={g:'g',kg:'kg',ml:'ml',L:'L',buc:'buc'};
 const LEG='<p class="hint" style="margin-top:8px">g = grame · kg = kilograme · ml = mililitri · L = litri · buc = bucăți · kcal = calorii</p>';
 const UW=u=>UL[u]||u;
@@ -407,7 +424,7 @@ function renderSet(){if(document.activeElement!==$('target'))$('target').value=s
 function render(){renderDay();renderStats();renderFoods();renderSet()}
 
 /* ---------- ui helpers ---------- */
-let tt;function toast(m){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,2400)}
+let tt;function toast(m,act,fn){const t=$('toast');t.textContent=m;if(act){const b=document.createElement('button');b.textContent=act;b.onclick=()=>{t.hidden=true;fn()};t.append(b)}t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,act?5000:2400)}
 let sheetCleanup=null,sheetHist=false,lastFocus=null,skipPop=0;
 const hPush=tag=>{try{history.pushState({dc:tag},'')}catch(e){}};
 function openSheet(html){if(sheetCleanup){sheetCleanup();sheetCleanup=null}
@@ -444,6 +461,10 @@ function pickPhoto(cam,cb){pickCb=cb;const el=$(cam?'camIn':'galIn');el.value=''
 ['camIn','galIn'].forEach(id=>$(id).onchange=async e=>{const f=e.target.files&&e.target.files[0];if(!f||!pickCb)return;const cb=pickCb;pickCb=null;cb(await shrink(f))});
 
 /* ---------- add: icon grid ---------- */
+function recentFoods(){const fs=foods(),byId=new Map(fs.map(f=>[f.id,f])),byName=new Map(fs.map(f=>[norm(f.name),f])),h=hiddenSet(),seen=new Set(),out=[];
+  const ds=Object.keys(days).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)).sort().reverse().slice(0,45);
+  for(const d of ds){for(const i of dayItems(d).reverse()){const f=(i.fid&&byId.get(i.fid))||byName.get(norm(i.name||''));if(!f||h.has(f.id)||seen.has(f.id))continue;
+    seen.add(f.id);const u=FAM[f.unit].includes(i.unit)?i.unit:f.unit;out.push({f,q:+i.quantity>0&&u===i.unit?+i.quantity:defQ(f),u});if(out.length>=20)return out}}return out}
 function openAdd(){
   if(!db)return toast('Baza de date nu este încă disponibilă');
   selMeal=selMeal||defMeal();
@@ -451,26 +472,37 @@ function openAdd(){
   <div class="row2" style="margin-top:12px"><button class="btn s" id="aCam">Fă o poză</button><button class="btn s" id="aGal">Din galerie</button></div>
   <button class="btn s" id="aTxt" style="margin-top:10px">Descrie ce ai mâncat</button>
   <div class="search" style="margin-top:8px"><input class="inp" id="aSearch" type="search" placeholder="Caută aliment (ex: orez, pui)…" autocomplete="off"></div>
-  <div class="grid" id="aGrid"></div>
+  <div class="seg" id="aTabs"><button data-t="rec" aria-pressed="false">Recente</button><button data-t="all" aria-pressed="false">Toate</button></div>
+  <ul class="flist" id="aList"></ul>
   <button class="btn s" id="aManual" style="margin-top:12px">Introducere manuală (nume + kcal)</button>`);
   $('sheet').querySelector('h3').textContent='Adaugă — '+longDate(cur).replace(/ \d{4}$/,'');
   bindMeal('mc');
-  const draw=()=>{const qq=norm($('aSearch').value.trim()),h=hiddenSet();const fs=foods().filter(f=>!h.has(f.id)&&(!qq||norm(f.name).includes(qq)));
-    $('aGrid').innerHTML=fs.map(f=>`<button class="tl" data-f="${esc(f.id)}">${assetOk(f.photo)?`<span class="tph">${foodPic(f)}</span>`:svgI(f.icon||guessIcon(f.name))}<b>${esc(f.name.replace(/\s*\(.*\)$/,''))}</b><span class="num">${fmtN(f.kcalPer100)} kcal/${f.unit==='buc'?'buc':'100 '+f.unit}</span></button>`).join('')||'<div class="empty" style="grid-column:1/-1">Niciun rezultat. Folosește introducerea manuală sau descrierea.</div>'};
-  draw();$('aSearch').oninput=draw;
-  $('aGrid').onclick=e=>{const b=e.target.closest('[data-f]');if(b)addForm(foods().find(f=>f.id===b.dataset.f))};
+  const recent=recentFoods();let tab=recent.length?'rec':'all';
+  const row=(f,q,u,k)=>`<li><button class="frow" data-f="${esc(f.id)}" data-q="${q}" data-u="${esc(u)}"><span class="circ">${foodPic(f)}</span><span class="nm">${esc(f.name.replace(/\s*\(.*\)$/,''))}</span><span class="pt num">${esc(fmtQ(q))} ${esc(u)}${u==='buc'&&f.pieceG?' ('+fmtQ(q*f.pieceG)+' g)':''} · ${fmtN(k)} kcal</span></button><button class="plus" data-qa="${esc(f.id)}" data-q="${q}" data-u="${esc(u)}" aria-label="Adaugă rapid ${esc(f.name)}">+</button></li>`;
+  const draw=()=>{const qq=norm($('aSearch').value.trim()),h=hiddenSet();$('aTabs').hidden=!!qq||!recent.length;
+    $('aTabs').querySelectorAll('[data-t]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.t===tab)));
+    let html;if(!qq&&tab==='rec'&&recent.length)html=recent.map(r=>row(r.f,r.q,r.u,kcalFor(r.f,r.q,r.u))).join('');
+    else{const fs=foods().filter(f=>!h.has(f.id)&&(!qq||norm(f.name).includes(qq)));html=fs.map(f=>{const q=defQ(f),u=f.unit;return row(f,q,u,kcalFor(f,q,u))}).join('')}
+    $('aList').innerHTML=html||'<li style="display:block"><div class="empty">Niciun rezultat. Folosește introducerea manuală sau descrierea.</div></li>'};
+  draw();$('aSearch').oninput=draw;$('aTabs').onclick=e=>{const b=e.target.closest('[data-t]');if(b){tab=b.dataset.t;draw()}};
+  $('aList').onclick=async e=>{const qa=e.target.closest('[data-qa]'),fr=e.target.closest('[data-f]');
+    if(qa){const f=foods().find(x=>x.id===qa.dataset.qa);if(!f)return;const q=+qa.dataset.q,u=qa.dataset.u;
+      const item={id:newId(),name:f.name,quantity:q,unit:u,kcal:kcalFor(f,q,u),t:nowISO(),meal:selMeal,icon:f.icon||guessIcon(f.name),fid:f.id};if(u==='buc'&&f.pieceG)item.pieceG=f.pieceG;
+      const d=cur;qa.textContent='✓';qa.disabled=true;setTimeout(()=>{qa.textContent='+';qa.disabled=false},900);
+      if(await run(addItem(d,item)))toast(`Adăugat: ${f.name.replace(/\s*\(.*\)$/,'')} · ${fmtN(item.kcal)} kcal`,'Anulează',()=>run(delItem(d,item.id),'Anulat'));return}
+    if(fr)addForm(foods().find(f=>f.id===fr.dataset.f),+fr.dataset.q,fr.dataset.u)};
   $('aManual').onclick=()=>addForm(null);
   $('aCam').onclick=()=>pickPhoto(true,openPhoto);$('aGal').onclick=()=>pickPhoto(false,openPhoto);
   $('aTxt').onclick=()=>openPhoto(null);
 }
-function addForm(food){
+function addForm(food,q0,u0){
   const units=food?FAM[food.unit]:UNITS;const quick=food?(food.unit==='buc'?[1,2,3,4]:food.unit==='ml'?[100,200,250,330,500]:[50,100,150,200,250]):[];
   let icon=food?(food.icon||guessIcon(food.name)):'farfurie',photo=null;
   openSheet(`<div class="big-ic" id="fIcBox"><span class="ph64">${food?foodPic(food):svgI(icon)}</span><div><h3 style="margin:0">${food?esc(food.name):'Aliment manual'}</h3>${food?`<p class="hint num" style="margin:0">${fmtN(food.kcalPer100)} kcal ${per(food)}</p>`:''}</div></div>
   <div style="margin-top:12px">${mealChips('mc2')}</div>
   ${food?'':'<label for="fName">Nume aliment</label><input class="inp" id="fName" autocomplete="off"><label>Pictogramă</label><div class="igrid" id="fIcons"></div>'}
-  <div class="row2"><div><label for="fQty">Cantitate</label><span class="suf" id="fQs" data-u="${units[0]}"><input class="inp num" id="fQty" type="number" inputmode="decimal" min="0" step="any" value="${food?(food.unit==='buc'?1:100):''}"></span></div>
-  <div><label for="fUnit">Unitate</label><select class="inp" id="fUnit">${units.map(u=>uopt(u)).join('')}</select></div></div>
+  <div class="row2"><div><label for="fQty">Cantitate</label><span class="suf" id="fQs" data-u="${food&&u0&&units.includes(u0)?u0:units[0]}"><input class="inp num" id="fQty" type="number" inputmode="decimal" min="0" step="any" value="${food?(q0>0?q0:defQ(food)):''}"></span></div>
+  <div><label for="fUnit">Unitate</label><select class="inp" id="fUnit">${units.map(u=>uopt(u,food&&u0)).join('')}</select></div></div>
   ${food&&food.unit==='buc'&&food.pieceG?`<p class="hint" id="fPc" style="margin:6px 0 0 2px;opacity:.8">${pcs(1,'buc',food.pieceG)}</p>`:''}
   ${quick.length?`<div class="chips" id="fQuick" style="margin-top:10px">${quick.map(v=>`<button class="chip num" data-q="${v}">${v} ${UW(food.unit,v)}</button>`).join('')}</div>`:''}
   <div class="calc"><span>Calorii</span><span class="suf" data-u="kcal" style="max-width:170px"><input class="inp num" id="fKcal" type="number" inputmode="numeric" min="0" step="1" style="text-align:right;font-weight:800;font-size:22px" placeholder="${food?'auto':'ex: 250'}"></span></div>

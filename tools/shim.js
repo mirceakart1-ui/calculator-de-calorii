@@ -1,5 +1,7 @@
 /* Daily Calories — local engine: IndexedDB storage, local photos, AI via the user's own API key */
 (()=>{
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 const DBN='daily-calories',VER=1;let idb=null,mem=new Map(),photosMem=new Map(),idbOk=true;
 const subs=new Set();const bc=('BroadcastChannel' in window)?new BroadcastChannel('dc-sync'):null;
 function open(){return new Promise((res,rej)=>{let r;try{r=indexedDB.open(DBN,VER)}catch(e){return rej(e)}
@@ -46,7 +48,28 @@ const WK={'p-pui':['Chicken_as_food'],'p-orez':['Cooked_rice','Rice'],'p-cartofi
  'p-peste':['Salmon_as_food','Salmon'],'p-rosii':['Tomato'],'p-castraveti':['Cucumber'],'p-morcovi':['Carrot'],'p-salata':['Lettuce'],'p-ciorba':['Ciorbă','Sour_soup'],
  'p-mamaliga':['Mămăligă','Polenta'],'p-fasole':['Kidney_bean'],'p-pizza':['Pizza'],'p-struguri':['Grape'],'p-portocale':['Orange_(fruit)'],'p-nuci':['Walnut'],
  'p-ciocolata':['Milk_chocolate','Chocolate'],'p-inghetata':['Ice_cream'],'p-cafea':['Coffee'],'p-suc':['Orange_juice'],'p-bere':['Beer'],'p-vin':['Red_wine','Wine']};
-const wkOn=()=>lsGet('dc-wk-off')!=='1';
+const picMode=()=>{const m=lsGet('dc-pic');if(m==='icons'||m==='wiki'||m==='ai')return m;return lsGet('dc-wk-off')==='1'?'icons':'wiki'};
+const wkOn=()=>picMode()!=='icons';
+/* free AI images (Pollinations, no key; ~1 image / 45 s per device) */
+const AIP={'p-pui':'grilled chicken breast slices','p-orez':'bowl of cooked white rice','p-cartofi':'boiled potatoes','p-paste':'plate of cooked pasta','p-oua':'two boiled eggs, one cut in half',
+ 'p-paine':'sliced white bread loaf','p-lapte':'glass of milk','p-iaurt':'bowl of plain white yogurt','p-branza':'cubes of Romanian telemea white cheese','p-mere':'red apples','p-pere':'green pears',
+ 'p-banane':'bunch of bananas','p-legume':'mixed fresh vegetables','p-fructe':'assorted fresh fruit','p-ulei':'olive oil in a glass bottle and a small bowl','p-ovaz':'bowl of rolled oats',
+ 'p-porc':'grilled pork chop','p-vita':'grilled beef steak','p-peste':'grilled salmon fillet','p-rosii':'fresh red tomatoes','p-castraveti':'fresh cucumbers','p-morcovi':'fresh carrots',
+ 'p-salata':'green lettuce salad','p-ciorba':'bowl of Romanian ciorba sour soup with vegetables','p-mamaliga':'Romanian mamaliga polenta on a wooden board','p-fasole':'bowl of cooked red kidney beans',
+ 'p-pizza':'slice of pizza','p-struguri':'bunch of grapes','p-portocale':'oranges','p-nuci':'walnuts','p-ciocolata':'pieces of milk chocolate','p-inghetata':'scoops of ice cream in a bowl',
+ 'p-cafea':'cup of black coffee','p-suc':'glass of orange juice','p-bere':'glass of beer','p-vin':'glass of red wine'};
+const aiUrl=id=>'https://image.pollinations.ai/prompt/'+encodeURIComponent('Single serving of '+AIP[id]+', isolated cutout on pure white background, studio product photo, slight top-down angle, soft natural shadow, centered, whole item visible, no text, no props, no people')+'?width=384&height=384&seed=11&safe=true';
+const aiReady=()=>{try{return JSON.parse(localStorage.getItem('dc-aipic2')||'{}')}catch(e){return{}}};
+const aiQ=[];let aiBusy=false,aiNext=+(lsGet('dc-ainext')||0);const aiFails={};
+function aiProgress(){const r=aiReady();return{done:Object.keys(AIP).filter(k=>r[k]).length,total:Object.keys(AIP).length,queued:aiQ.length,busy:aiBusy}}
+function aiEnqueue(id){if(!AIP[id]||aiReady()[id]||aiQ.includes(id))return;aiQ.push(id);aiRun()}
+async function aiRun(){if(aiBusy)return;aiBusy=true;
+  while(aiQ.length&&picMode()==='ai'){const wait=aiNext-Date.now();if(wait>0)await sleep(wait);const id=aiQ[0];
+    const ok=await new Promise(res=>{const im=new Image();im.referrerPolicy='no-referrer';const t=setTimeout(()=>res(false),120000);im.onload=()=>{clearTimeout(t);res(im.naturalWidth>50)};im.onerror=()=>{clearTimeout(t);res(false)};im.src=aiUrl(id)});
+    if(ok){const r=aiReady();r[id]=1;lsSet('dc-aipic2',JSON.stringify(r));aiQ.shift();document.querySelectorAll(`img[data-wk="${id}"]`).forEach(i=>{i.onerror=()=>i.remove();i.classList.add('cut');i.src=aiUrl(id)});aiNext=Date.now()+46000;lsSet('dc-ainext',String(aiNext))}
+    else{aiFails[id]=(aiFails[id]||0)+1;aiQ.shift();if(aiFails[id]<3)aiQ.push(id);aiNext=Date.now()+90000;lsSet('dc-ainext',String(aiNext))}
+    document.dispatchEvent(new CustomEvent('dc-aipic'))}
+  aiBusy=false;document.dispatchEvent(new CustomEvent('dc-aipic'))}
 function wkCache(){try{return JSON.parse(localStorage.getItem('dc-wk')||'{}')}catch(e){return{}}}
 const wkPend={};
 function wkResolve(id){if(wkPend[id])return wkPend[id];
@@ -57,6 +80,7 @@ function wkResolve(id){if(wkPend[id])return wkPend[id];
       const c2=wkCache();c2[id]=v;lsSet('dc-wk',JSON.stringify(c2));return v}catch(e){}}
     return null})();return wkPend[id]}
 async function wkHydrate(img){const id=img.dataset.wk;if(!id||img.dataset.h)return;img.dataset.h='1';if(!wkOn()||!WK[id]){img.remove();return}
+  if(picMode()==='ai'){img.referrerPolicy='no-referrer';if(aiReady()[id]){img.classList.add('cut');img.onerror=()=>{const r=aiReady();delete r[id];lsSet('dc-aipic2',JSON.stringify(r));img.remove()};img.src=aiUrl(id);return}aiEnqueue(id)}
   const v=await wkResolve(id);if(!v){img.remove();return}img.onerror=()=>{img.remove();wkPend[id]=null;const c=wkCache();delete c[id];lsSet('dc-wk',JSON.stringify(c))};img.referrerPolicy='no-referrer';img.src=v.u}
 async function wkCredits(){const c=wkCache();const out=[];for(const id of Object.keys(WK)){const v=c[id]||await wkResolve(id);if(!v)continue;let author='',lic='';
   try{const r=await fetch('https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&prop=imageinfo&iiprop=extmetadata&titles='+encodeURIComponent('File:'+v.file));const j=await r.json();
@@ -87,7 +111,6 @@ function parseJSON(t){t=String(t||'').trim();try{return JSON.parse(t)}catch(e){}
   const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a>=0&&b>a){try{return JSON.parse(t.slice(a,b+1))}catch(e){}}
   throw{code:'invalid_json',message:'Răspuns invalid',text:t}}
 let last=null;
-const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 async function ask(prompt,o={}){const c=cfg();const ord=o.only?[o.only]:order(c);if(!ord.length)throw{code:'no_key',message:'Niciun motor AI configurat'};
   let err=null;for(const p of ord){const k=c.keys[p]||{};
     let keyList=o.key?[o.key]:[k.key,...(Array.isArray(k.more)?k.more:[])].filter(Boolean);if(!keyList.length)continue;
@@ -137,6 +160,6 @@ async function askOne(provider,key,model,prompt,{signal,images}={}){
 const sample=async(p,o)=>({text:await ask(p,o),truncated:false});
 sample.json=async(p,o)=>{const r=parseJSON(await ask(p,o));if(r&&typeof r==='object'&&!Array.isArray(r)&&last){const n=String(r.note||'').replace(/[.\s]+$/,'');r.note=(n?n+' ':'')+'(motor: '+PROV[last].name+')'}return r};
 sample.limits=async()=>({maxPromptBytes:262144,images:{maxCount:4,maxInputBytes:20e6,mediaTypes:['image/jpeg','image/png','image/webp']}});
-window.DC={WK,wkOn,wkCredits,db,assets,ready,idbOk:()=>idbOk,cfg,saveCfg,PROV,ask,order,lastProvider:()=>last,parseJSON,mem:()=>mem,putDoc};
+window.DC={WK,wkOn,picMode,aiProgress,AIP,aiEnqueue,wkCredits,db,assets,ready,idbOk:()=>idbOk,cfg,saveCfg,PROV,ask,order,lastProvider:()=>last,parseJSON,mem:()=>mem,putDoc};
 window.claude={use:async n=>{await ready;return n==='db'?db:n==='assets'?assets:n==='sample'?sample:null}};
 })();

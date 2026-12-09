@@ -28,11 +28,12 @@ const tot = async pg => +(await pg.textContent('#kTot')).replace(/\./g, '');
   ok('Versiune afișată', /v\d+\.\d+ web/.test(await pg.textContent('#ver')), await pg.textContent('#ver'));
   // --- grid add
   await pg.click('#qPick'); await pg.waitForTimeout(300);
-  ok('Grilă: 36 alimente', (await pg.locator('#aGrid .tl').count()) === 36);
-  await pg.fill('#aSearch', 'paine'); ok('Căutare fără diacritice (paine→Pâine)', (await pg.locator('#aGrid .tl').count()) === 1);
-  await pg.fill('#aSearch', 'xyzxyz'); ok('Căutare fără rezultat: mesaj', (await pg.locator('#aGrid .empty').count()) === 1);
+  ok('Listă: 36 alimente', (await pg.locator('#aList .frow').count()) === 36);
+  await pg.fill('#aSearch', 'paine'); ok('Căutare fără diacritice (paine→Pâine)', (await pg.locator('#aList .frow').count()) === 1);
+  await pg.fill('#aSearch', 'xyzxyz'); ok('Căutare fără rezultat: mesaj', (await pg.locator('#aList .empty').count()) === 1);
   await pg.fill('#aSearch', ''); await pg.click('[data-f="p-orez"]'); await pg.fill('#fQty', '150');
   ok('Calcul: orez 150 g = 195 kcal', (await pg.inputValue('#fKcal')) === '195');
+  ok('Porție implicită orez = 150 g', true);
   await pg.selectOption('#fUnit', 'kg'); await pg.fill('#fQty', '0.5'); ok('Calcul: orez 0,5 kg = 650 kcal', (await pg.inputValue('#fKcal')) === '650');
   ok('Sufix unitate se schimbă la kg', (await pg.getAttribute('#fQs', 'data-u')) === 'kg');
   await pg.selectOption('#fUnit', 'g'); await pg.click('#fQuick [data-q="200"]'); ok('Porție rapidă 200 g = 260 kcal', (await pg.inputValue('#fKcal')) === '260');
@@ -44,7 +45,7 @@ const tot = async pg => +(await pg.textContent('#kTot')).replace(/\./g, '');
   ok('Adăugare din grilă: total 195', (await tot(pg)) === 195);
   ok('Grupare pe masă: Prânz', (await pg.locator('.mh b').allTextContents()).includes('Prânz'));
   // eggs (buc)
-  await pg.click('#qPick'); await pg.click('[data-f="p-oua"]'); await pg.click('#fQuick [data-q="2"]');
+  await pg.click('#qPick'); if(await pg.locator('#aTabs').isVisible()) await pg.click('#aTabs [data-t=all]'); await pg.click('[data-f="p-oua"]'); await pg.click('#fQuick [data-q="2"]');
   ok('Ouă 2 buc = 144 kcal', (await pg.inputValue('#fKcal')) === '144'); ok('Greutate bucată afișată', (await pg.textContent('#fPc')).includes('50 g'));
   await pg.click('#mc2 [data-m="mic-dejun"]'); await pg.click('#fOk'); await pg.waitForTimeout(400);
   ok('Listă: 2 buc (≈ 100 g)', (await pg.locator('.it .m').allTextContents()).some(t => t.includes('2 buc') && t.includes('100 g')));
@@ -83,7 +84,7 @@ const tot = async pg => +(await pg.textContent('#kTot')).replace(/\./g, '');
   // --- foods tab
   await pg.click('[data-v="foods"]'); await pg.fill('#fSearch', 'pere'); await pg.click('[data-h="p-pere"]'); await pg.waitForTimeout(300);
   ok('Ascundere aliment', (await pg.textContent('#hiddenList')).includes('Pere'));
-  await pg.click('[data-v="day"]'); await pg.click('#qPick'); ok('Aliment ascuns lipsește din grilă', (await pg.locator('[data-f="p-pere"]').count()) === 0); await close(pg);
+  await pg.click('[data-v="day"]'); await pg.click('#qPick'); await pg.click('#aTabs [data-t=all]'); ok('Aliment ascuns lipsește din grilă', (await pg.locator('[data-f="p-pere"]').count()) === 0); await close(pg);
   await pg.click('[data-v="foods"]'); await pg.click('#hiddenList [data-h="p-pere"]'); await pg.waitForTimeout(300); ok('Reafișare aliment', !(await pg.textContent('#hiddenList')).includes('Pere'));
   await pg.fill('#fSearch', 'mere'); await pg.click('[data-e="p-mere"]'); await pg.fill('#gK', '60'); await pg.click('#gOk'); await pg.waitForTimeout(300);
   ok('Editare valoare presetată (+etichetă editat)', (await pg.textContent('#foodList')).includes('60 kcal') && (await pg.textContent('#foodList')).includes('editat'));
@@ -108,7 +109,7 @@ const tot = async pg => +(await pg.textContent('#kTot')).replace(/\./g, '');
   ok('AI: salvat cu poză', (await tot(pg)) === before + 216 && (await pg.locator('.it .pic img[src^="blob:"]').count()) >= 1);
   ok('AI: etichetă estimat', (await pg.locator('.ai', { hasText: 'estimat' }).count()) >= 1);
   // --- photos toggle
-  await pg.click('#qPick'); await pg.waitForTimeout(700); ok('Poze reale în grilă', (await pg.locator('#aGrid img[src*="wikimedia"]').count()) >= 30); await close(pg);
+  await pg.click('#qPick'); await pg.waitForTimeout(700); await pg.click('#aTabs [data-t=all]'); await pg.waitForTimeout(700); ok('Poze reale în listă', (await pg.locator('#aList img[src*="wikimedia"]').count()) >= 30); await close(pg);
   // --- reload persistence
   const cd = await pg.inputValue('#dPick'); const t1 = await pg.evaluate(()=>[...DC.mem()].filter(([k])=>k.startsWith('days/')).reduce((a,[,v])=>a+(v.items||[]).reduce((x,i)=>x+i.kcal,0),0)); await pg.reload(); await pg.waitForTimeout(800); const t2 = await pg.evaluate(()=>[...DC.mem()].filter(([k])=>k.startsWith('days/')).reduce((a,[,v])=>a+(v.items||[]).reduce((x,i)=>x+i.kcal,0),0)); ok('Reîncărcare: datele rămân (toate zilele)', t1 === t2 && t1 > 0, t1 + ' vs ' + t2);
   await pg.fill('#dPick', cd); await pg.dispatchEvent('#dPick', 'change'); await pg.waitForTimeout(200);

@@ -74,9 +74,14 @@ async function orLogin(){const a=new Uint8Array(48);crypto.getRandomValues(a);co
   catch(e){say('Conectarea OpenRouter a eșuat: '+String(e.message||e).slice(0,120))}})();
 /* real photos */
 const lsS=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
-const wkSync=()=>$('wkSeg').querySelectorAll('[data-w]').forEach(x=>x.setAttribute('aria-pressed',String((x.dataset.w==='photos')===D.wkOn())));wkSync();
-$('wkSeg').onclick=e=>{const b=e.target.closest('[data-w]');if(!b)return;const on=b.dataset.w==='photos';if(on===D.wkOn())return;
-  lsS('dc-wk-off',on?null:'1');wkSync();say(on?'Poze reale activate':'Iconițe activate');setTimeout(()=>location.reload(),500)};
+const wkSync=()=>{const m=D.picMode();$('wkSeg').querySelectorAll('[data-w]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.w===m)));aiPicInfo()};
+function aiPicInfo(){const el=$('aiPicState');if(D.picMode()!=='ai'){el.textContent='';return}const p=D.aiProgress();
+  el.textContent=p.done>=p.total?`Poze AI gata: ${p.total}/${p.total}.`:`Poze AI generate: ${p.done}/${p.total}. Gratuit se face cam o poză la 45 s, doar cât aplicația e deschisă; până atunci apar pozele din Wikipedia. Pozele au un mic logo Pollinations.`}
+document.addEventListener('dc-aipic',aiPicInfo);
+$('wkSeg').onclick=e=>{const b=e.target.closest('[data-w]');if(!b)return;const m=b.dataset.w;if(m===D.picMode())return;
+  lsS('dc-pic',m);lsS('dc-wk-off',null);wkSync();say(m==='icons'?'Iconițe activate':m==='wiki'?'Poze reale activate':'Poze AI activate — se generează treptat');
+  if(m==='ai')Object.keys(D.AIP).forEach(D.aiEnqueue);setTimeout(()=>location.reload(),600)};
+wkSync();if(D.picMode()==='ai')setTimeout(()=>Object.keys(D.AIP).forEach(D.aiEnqueue),3000);
 $('wkCred').onclick=async()=>{$('wkCred').disabled=true;$('wkList').innerHTML='<li class="hint" style="border:0">Se încarcă sursele…</li>';
   try{const cr=await D.wkCredits();$('wkList').innerHTML=cr.length?cr.map(c=>`<li style="padding:6px 2px"><a href="${esc(c.url)}" target="_blank" rel="noopener" style="color:var(--ink);font-weight:600">${esc(c.file.replace(/_/g,' '))}</a><div class="hint" style="margin:0">${esc(c.author||'autor necunoscut')}${c.lic?' · '+esc(c.lic):''} · Wikimedia Commons</div></li>`).join(''):'<li class="hint" style="border:0">Nicio poză încărcată încă (necesită internet).</li>'}
   catch(e){$('wkList').innerHTML='<li class="hint" style="border:0">Nu s-au putut încărca sursele.</li>'}finally{$('wkCred').disabled=false}};

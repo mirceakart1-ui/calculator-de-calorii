@@ -6,7 +6,7 @@ await ctx.route('https://fonts.googleapis.com/**',r=>r.fulfill({body:''}));await
 const pg=await ctx.newPage();const errs=[];pg.on('pageerror',e=>errs.push(e.message));
 await pg.goto('https://local.test/start');await pg.goto('https://local.test/');await pg.waitForTimeout(600);
 const inApp=()=>pg.url()==='https://local.test/';
-for(const f of ['p-orez','p-pui','p-paine','p-mere','p-lapte','p-oua','p-iaurt']){await pg.click('#qPick');await pg.click(`[data-f="${f}"]`);await pg.click('#fOk');await pg.waitForTimeout(250)}
+for(const f of ['p-orez','p-pui','p-paine','p-mere','p-lapte','p-oua','p-iaurt']){await pg.click('#qPick');if(await pg.locator('#aTabs').isVisible())await pg.click('#aTabs [data-t=all]');await pg.click(`[data-f="${f}"]`);await pg.click('#fOk');await pg.waitForTimeout(250)}
 ok('După 7 adăugări, Înapoi rămâne în aplicație (fără intrări rămase)',await (async()=>{await pg.goBack({timeout:1500}).catch(()=>{});await pg.waitForTimeout(300);const r=!inApp();if(!inApp()){await pg.goto('https://local.test/');await pg.waitForTimeout(500)}return r})(),'');
 await pg.click('#qPick');await pg.waitForTimeout(150);await pg.goBack().catch(()=>{});await pg.waitForTimeout(300);ok('Înapoi închide fereastra de adăugare',inApp()&&await pg.locator('#sheetBack').isHidden());
 await pg.click('#qPick');await pg.click('[data-f="p-orez"]');await pg.goBack();await pg.waitForTimeout(300);ok('Înapoi din formular închide tot (nu iese)',inApp()&&await pg.locator('#sheetBack').isHidden());
