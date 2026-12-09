@@ -275,11 +275,14 @@ new MutationObserver(()=>document.querySelectorAll('img[data-pid]:not([data-h])'
 
 /* ---------- AI engines ---------- */
 const PROV={
+  openrouter:{name:'OpenRouter (Claude, GPT, Gemini — un singur cont)',model:'~anthropic/claude-haiku-latest',keyUrl:'https://openrouter.ai/settings/keys',re:/^sk-or-[0-9A-Za-z_-]{20,}$/,login:true,
+    models:['~anthropic/claude-haiku-latest','~anthropic/claude-sonnet-latest','~openai/gpt-sol-latest'],
+    how:'Apeși „Conectează-te”, intri cu Google sau email pe OpenRouter, apeși „Authorize” și revii automat aici, cu cheia pusă. Adaugă credit la openrouter.ai/settings/credits. Din același cont alegi modelul: Claude, GPT sau Gemini.'},
   gemini:{name:'Gemini (Google)',model:'gemini-3.6-flash',keyUrl:'https://aistudio.google.com/apikey',re:/^AIza[0-9A-Za-z_-]{20,}$/,
     how:'Intră cu contul Google → apasă „Create API key” → apasă iconița de copiere. Cheia începe cu AIza. Are nivel gratuit.'},
   anthropic:{name:'Claude (Anthropic)',model:'claude-haiku-5-5',keyUrl:'https://console.anthropic.com/settings/keys',re:/^sk-ant-[0-9A-Za-z_-]{20,}$/,
     how:'Intră în cont → „Create Key” → dă-i un nume → copiază cheia. Începe cu sk-ant-. Ai nevoie de credit la Billing (separat de abonamentul Claude).'},
-  openai:{name:'ChatGPT (OpenAI)',model:'gpt-6-luna',keyUrl:'https://platform.openai.com/api-keys',re:/^sk-(?!ant-)[0-9A-Za-z_-]{20,}$/,
+  openai:{name:'ChatGPT (OpenAI)',model:'gpt-6-luna',keyUrl:'https://platform.openai.com/api-keys',re:/^sk-(?!ant-|or-)[0-9A-Za-z_-]{20,}$/,
     how:'Intră în cont → „Create new secret key” → copiază cheia. Începe cu sk-. Ai nevoie de credit la Billing (separat de ChatGPT Plus).'}};
 function cfg(){let c={};try{c=JSON.parse(localStorage.getItem('dc-ai')||'{}')||{}}catch(e){}
   if(c.provider&&!c.keys){c={active:c.provider,fallback:true,keys:{[c.provider]:{key:c.key||'',model:c.model||''}}}}
@@ -311,6 +314,11 @@ async function askOne(provider,key,model,prompt,{signal,images}={}){
       r=await fetch('https://api.openai.com/v1/responses',{method:'POST',signal,headers:{'content-type':'application/json','authorization':'Bearer '+c.key},
         body:JSON.stringify({model,input:[{role:'user',content:[{type:'input_text',text:prompt},...imgs.map(i=>({type:'input_image',image_url:`data:${i.mt};base64,${i.data}`}))]}]})});
       j=await r.json().catch(()=>({}));if(r.ok)return j.output_text||(j.output||[]).flatMap(o=>o.content||[]).filter(x=>x.type==='output_text').map(x=>x.text).join('\n');
+    }else if(c.provider==='openrouter'){
+      r=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',signal,headers:{'content-type':'application/json','authorization':'Bearer '+c.key,'HTTP-Referer':location.origin+location.pathname,'X-Title':'Daily Calories'},
+        body:JSON.stringify({model,messages:[{role:'user',content:[{type:'text',text:prompt},...imgs.map(i=>({type:'image_url',image_url:{url:`data:${i.mt};base64,${i.data}`}}))]}]})});
+      j=await r.json().catch(()=>({}));if(r.ok&&!j.error){const m=(j.choices||[])[0]?.message?.content;return Array.isArray(m)?m.map(x=>x.text||'').join('\n'):String(m||'')}
+      if(r.ok&&j.error){r={status:j.error.code===401?401:j.error.code===402?429:400}}
     }else if(c.provider==='gemini'){
       r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',signal,headers:{'content-type':'application/json','x-goog-api-key':c.key},
         body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt},...imgs.map(i=>({inline_data:{mime_type:i.mt,data:i.data}}))]}],generationConfig:{responseMimeType:'application/json'}})});
@@ -319,7 +327,7 @@ async function askOne(provider,key,model,prompt,{signal,images}={}){
   }catch(e){if(e&&e.name==='AbortError')throw{code:'cancelled',message:'Oprit'};if(e&&e.code)throw e;throw{code:'network',message:'Nu se poate contacta serverul AI. Verifică internetul.'}}
   const msg=(j&&(j.error&&(j.error.message||j.error.type)))||('HTTP '+r.status);
   if(r.status===401||r.status===403)throw{code:'bad_key',message:msg};
-  if(r.status===429)throw{code:'rate_limited',message:msg};
+  if(r.status===429||r.status===402)throw{code:'rate_limited',message:msg};
   if(r.status===404||r.status===400)throw{code:'bad_request',message:msg};
   throw{code:'upstream_error',message:msg}}
 const sample=async(p,o)=>({text:await ask(p,o),truncated:false});
@@ -770,12 +778,12 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&opened){c
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function cards(){const c=D.cfg();$('aiCards').innerHTML=Object.entries(D.PROV).map(([p,P])=>{const k=c.keys[p]||{};return `<div class="est" data-p="${p}" style="margin-top:12px">
   <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>${esc(P.name)}</b><span class="hint" data-st style="margin:0">${k.key?'conectat':'neconectat'}</span></div>
-  <div class="row2" style="margin-top:10px"><button class="btn" data-get>Obține cheia ↗</button><button class="btn s" data-paste>Lipește cheia</button></div>
+  <div class="row2" style="margin-top:10px"><button class="btn" data-get>${P.login?'Conectează-te ↗':'Obține cheia ↗'}</button><button class="btn s" data-paste>Lipește cheia</button></div>
   <p class="hint" data-tip hidden style="font-weight:600;color:var(--acc)">Ai copiat cheia? Apasă „Lipește cheia”.</p>
   <p class="hint">${esc(P.how)}</p>
   <details style="margin-top:6px"><summary class="hint" style="cursor:pointer;min-height:32px">Introducere manuală și model</summary>
   <label>Cheie API</label><div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px"><input class="inp" data-k type="password" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(k.key||'')}" aria-label="Cheie API ${esc(P.name)}"><button class="sb" data-show>Arată</button></div>
-  <label>Model (opțional)</label><input class="inp" data-m autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${esc(P.model)}" value="${esc(k.model||'')}" aria-label="Model ${esc(P.name)}">
+  <label>Model (opțional)</label><input class="inp" data-m ${P.models?`list="dl-${p}"`:''} autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${esc(P.model)}" value="${esc(k.model||'')}" aria-label="Model ${esc(P.name)}">${P.models?`<datalist id="dl-${p}">${P.models.map(m=>`<option value="${esc(m)}">`).join('')}</datalist><p class="hint">Exemple: ${P.models.map(esc).join(', ')}. Lista completă: openrouter.ai/models</p>`:''}
   <div class="row2" style="margin-top:10px"><button class="btn s" data-test>Testează</button><button class="btn s" data-clear>Deconectează</button></div></details></div>`}).join('');
   $('aiFb').checked=c.fallback!==false;actives(c.active);state()}
 function read(){const c=D.cfg();const keys={};document.querySelectorAll('#aiCards [data-p]').forEach(el=>{const key=el.querySelector('[data-k]').value.trim(),model=el.querySelector('[data-m]').value.trim();if(key)keys[el.dataset.p]={key,model}});
@@ -785,6 +793,7 @@ function actives(sel){const keys=[...document.querySelectorAll('#aiCards [data-p
 function state(){const c=D.cfg(),o=D.order(c);$('aiState').textContent=o.length?'Activ: '+o.map((p,i)=>(i?'apoi ':'')+D.PROV[p].name).join(', '):'Niciun motor AI conectat. Estimarea din poză și din descriere este oprită.'}
 $('aiCards').addEventListener('input',e=>{if(e.target.matches('[data-k]')){actives($('aiActive').value);const st=e.target.closest('[data-p]').querySelector('[data-st]');st.style.color='';st.textContent=e.target.value.trim()?'conectat (netestat)':'neconectat'}});
 $('aiCards').addEventListener('click',async e=>{const card=e.target.closest('[data-p]');if(!card)return;const p=card.dataset.p,inp=card.querySelector('[data-k]'),stEl=card.querySelector('[data-st]');
+  if(e.target.closest('[data-get]')&&D.PROV[p].login){await orLogin();return}
   if(e.target.closest('[data-get]')){opened=p;const w=window.open(D.PROV[p].keyUrl,'dc-key','popup,width=520,height=760');if(!w)location.href=D.PROV[p].keyUrl;card.querySelector('[data-tip]').hidden=false;return}
   if(e.target.closest('[data-paste]')){let t='';try{t=(await navigator.clipboard.readText()||'').trim()}catch(err){}
     if(!t){const d=card.querySelector('details');d.open=true;inp.focus();return say('Nu pot citi clipboard-ul. Ține apăsat în câmpul Cheie API → Lipire, apoi Testează.')}
@@ -802,6 +811,22 @@ $('aiCards').addEventListener('click',async e=>{const card=e.target.closest('[da
     catch(err){D.saveCfg(old);stEl.textContent='eroare: '+(err&&err.code==='bad_key'?'cheie respinsă':err&&err.code==='bad_request'?'model invalid':err&&err.code==='network'?'fără conexiune':err&&err.code==='rate_limited'?'limită/credit epuizat':'nu răspunde');stEl.style.color='var(--bad)'}
     finally{b.disabled=false}}});
 $('aiSave').onclick=()=>{const c=read();if(c.active&&!c.keys[c.active])c.active=Object.keys(c.keys)[0]||'';D.saveCfg(c)?say(Object.keys(c.keys).length?'Motoare salvate':'Toate motoarele deconectate'):say('Nu s-a putut salva');actives(c.active);state()};
+/* OpenRouter login (OAuth PKCE) */
+const b64u=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const back=()=>location.origin+location.pathname;
+async function orLogin(){const a=new Uint8Array(48);crypto.getRandomValues(a);const ver=b64u(a);const st=b64u(crypto.getRandomValues(new Uint8Array(12)));
+  const ch=b64u(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(ver)));
+  try{localStorage.setItem('dc-or',JSON.stringify({ver,st,t:Date.now()}))}catch(e){return say('Browserul nu permite salvarea; folosește Lipește cheia.')}
+  location.href='https://openrouter.ai/auth?'+new URLSearchParams({callback_url:back(),code_challenge:ch,code_challenge_method:'S256',state:st,key_label:'Daily Calories'})}
+(async()=>{const q=new URLSearchParams(location.search);const code=q.get('code');if(!code)return;
+  let pend=null;try{pend=JSON.parse(localStorage.getItem('dc-or')||'null')}catch(e){}
+  history.replaceState(null,'',back()+location.hash);
+  if(!pend||(q.get('state')&&q.get('state')!==pend.st))return say('Conectarea OpenRouter nu a putut fi verificată. Încearcă din nou.');
+  try{const r=await fetch('https://openrouter.ai/api/v1/auth/keys',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({code,code_verifier:pend.ver,code_challenge_method:'S256'})});
+    const j=await r.json().catch(()=>({}));if(!r.ok||!j.key)throw new Error(j.error&&j.error.message||('HTTP '+r.status));
+    const c=D.cfg();c.keys.openrouter={key:j.key,model:(c.keys.openrouter||{}).model||''};if(!D.order(c).length||!c.active)c.active='openrouter';D.saveCfg(c);
+    localStorage.removeItem('dc-or');document.querySelector('.tabs [data-v="set"]').click();say('Conectat la OpenRouter. Cheia a fost salvată automat.')}
+  catch(e){say('Conectarea OpenRouter a eșuat: '+String(e.message||e).slice(0,120))}})();
 /* backup */
 const toDataURL=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(b)});
 async function info(){await D.ready;const m=D.mem();const days=[...m.keys()].filter(k=>k.startsWith('days/'));let items=0;days.forEach(k=>items+=((m.get(k)||{}).items||[]).length);

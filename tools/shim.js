@@ -40,11 +40,14 @@ new MutationObserver(()=>document.querySelectorAll('img[data-pid]:not([data-h])'
 
 /* ---------- AI engines ---------- */
 const PROV={
+  openrouter:{name:'OpenRouter (Claude, GPT, Gemini — un singur cont)',model:'~anthropic/claude-haiku-latest',keyUrl:'https://openrouter.ai/settings/keys',re:/^sk-or-[0-9A-Za-z_-]{20,}$/,login:true,
+    models:['~anthropic/claude-haiku-latest','~anthropic/claude-sonnet-latest','~openai/gpt-sol-latest'],
+    how:'Apeși „Conectează-te”, intri cu Google sau email pe OpenRouter, apeși „Authorize” și revii automat aici, cu cheia pusă. Adaugă credit la openrouter.ai/settings/credits. Din același cont alegi modelul: Claude, GPT sau Gemini.'},
   gemini:{name:'Gemini (Google)',model:'gemini-3.6-flash',keyUrl:'https://aistudio.google.com/apikey',re:/^AIza[0-9A-Za-z_-]{20,}$/,
     how:'Intră cu contul Google → apasă „Create API key” → apasă iconița de copiere. Cheia începe cu AIza. Are nivel gratuit.'},
   anthropic:{name:'Claude (Anthropic)',model:'claude-haiku-5-5',keyUrl:'https://console.anthropic.com/settings/keys',re:/^sk-ant-[0-9A-Za-z_-]{20,}$/,
     how:'Intră în cont → „Create Key” → dă-i un nume → copiază cheia. Începe cu sk-ant-. Ai nevoie de credit la Billing (separat de abonamentul Claude).'},
-  openai:{name:'ChatGPT (OpenAI)',model:'gpt-6-luna',keyUrl:'https://platform.openai.com/api-keys',re:/^sk-(?!ant-)[0-9A-Za-z_-]{20,}$/,
+  openai:{name:'ChatGPT (OpenAI)',model:'gpt-6-luna',keyUrl:'https://platform.openai.com/api-keys',re:/^sk-(?!ant-|or-)[0-9A-Za-z_-]{20,}$/,
     how:'Intră în cont → „Create new secret key” → copiază cheia. Începe cu sk-. Ai nevoie de credit la Billing (separat de ChatGPT Plus).'}};
 function cfg(){let c={};try{c=JSON.parse(localStorage.getItem('dc-ai')||'{}')||{}}catch(e){}
   if(c.provider&&!c.keys){c={active:c.provider,fallback:true,keys:{[c.provider]:{key:c.key||'',model:c.model||''}}}}
@@ -76,6 +79,11 @@ async function askOne(provider,key,model,prompt,{signal,images}={}){
       r=await fetch('https://api.openai.com/v1/responses',{method:'POST',signal,headers:{'content-type':'application/json','authorization':'Bearer '+c.key},
         body:JSON.stringify({model,input:[{role:'user',content:[{type:'input_text',text:prompt},...imgs.map(i=>({type:'input_image',image_url:`data:${i.mt};base64,${i.data}`}))]}]})});
       j=await r.json().catch(()=>({}));if(r.ok)return j.output_text||(j.output||[]).flatMap(o=>o.content||[]).filter(x=>x.type==='output_text').map(x=>x.text).join('\n');
+    }else if(c.provider==='openrouter'){
+      r=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',signal,headers:{'content-type':'application/json','authorization':'Bearer '+c.key,'HTTP-Referer':location.origin+location.pathname,'X-Title':'Daily Calories'},
+        body:JSON.stringify({model,messages:[{role:'user',content:[{type:'text',text:prompt},...imgs.map(i=>({type:'image_url',image_url:{url:`data:${i.mt};base64,${i.data}`}}))]}]})});
+      j=await r.json().catch(()=>({}));if(r.ok&&!j.error){const m=(j.choices||[])[0]?.message?.content;return Array.isArray(m)?m.map(x=>x.text||'').join('\n'):String(m||'')}
+      if(r.ok&&j.error){r={status:j.error.code===401?401:j.error.code===402?429:400}}
     }else if(c.provider==='gemini'){
       r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',signal,headers:{'content-type':'application/json','x-goog-api-key':c.key},
         body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt},...imgs.map(i=>({inline_data:{mime_type:i.mt,data:i.data}}))]}],generationConfig:{responseMimeType:'application/json'}})});
@@ -84,7 +92,7 @@ async function askOne(provider,key,model,prompt,{signal,images}={}){
   }catch(e){if(e&&e.name==='AbortError')throw{code:'cancelled',message:'Oprit'};if(e&&e.code)throw e;throw{code:'network',message:'Nu se poate contacta serverul AI. Verifică internetul.'}}
   const msg=(j&&(j.error&&(j.error.message||j.error.type)))||('HTTP '+r.status);
   if(r.status===401||r.status===403)throw{code:'bad_key',message:msg};
-  if(r.status===429)throw{code:'rate_limited',message:msg};
+  if(r.status===429||r.status===402)throw{code:'rate_limited',message:msg};
   if(r.status===404||r.status===400)throw{code:'bad_request',message:msg};
   throw{code:'upstream_error',message:msg}}
 const sample=async(p,o)=>({text:await ask(p,o),truncated:false});

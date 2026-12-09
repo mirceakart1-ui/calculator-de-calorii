@@ -8,12 +8,12 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&opened){c
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function cards(){const c=D.cfg();$('aiCards').innerHTML=Object.entries(D.PROV).map(([p,P])=>{const k=c.keys[p]||{};return `<div class="est" data-p="${p}" style="margin-top:12px">
   <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>${esc(P.name)}</b><span class="hint" data-st style="margin:0">${k.key?'conectat':'neconectat'}</span></div>
-  <div class="row2" style="margin-top:10px"><button class="btn" data-get>Obține cheia ↗</button><button class="btn s" data-paste>Lipește cheia</button></div>
+  <div class="row2" style="margin-top:10px"><button class="btn" data-get>${P.login?'Conectează-te ↗':'Obține cheia ↗'}</button><button class="btn s" data-paste>Lipește cheia</button></div>
   <p class="hint" data-tip hidden style="font-weight:600;color:var(--acc)">Ai copiat cheia? Apasă „Lipește cheia”.</p>
   <p class="hint">${esc(P.how)}</p>
   <details style="margin-top:6px"><summary class="hint" style="cursor:pointer;min-height:32px">Introducere manuală și model</summary>
   <label>Cheie API</label><div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px"><input class="inp" data-k type="password" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(k.key||'')}" aria-label="Cheie API ${esc(P.name)}"><button class="sb" data-show>Arată</button></div>
-  <label>Model (opțional)</label><input class="inp" data-m autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${esc(P.model)}" value="${esc(k.model||'')}" aria-label="Model ${esc(P.name)}">
+  <label>Model (opțional)</label><input class="inp" data-m ${P.models?`list="dl-${p}"`:''} autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${esc(P.model)}" value="${esc(k.model||'')}" aria-label="Model ${esc(P.name)}">${P.models?`<datalist id="dl-${p}">${P.models.map(m=>`<option value="${esc(m)}">`).join('')}</datalist><p class="hint">Exemple: ${P.models.map(esc).join(', ')}. Lista completă: openrouter.ai/models</p>`:''}
   <div class="row2" style="margin-top:10px"><button class="btn s" data-test>Testează</button><button class="btn s" data-clear>Deconectează</button></div></details></div>`}).join('');
   $('aiFb').checked=c.fallback!==false;actives(c.active);state()}
 function read(){const c=D.cfg();const keys={};document.querySelectorAll('#aiCards [data-p]').forEach(el=>{const key=el.querySelector('[data-k]').value.trim(),model=el.querySelector('[data-m]').value.trim();if(key)keys[el.dataset.p]={key,model}});
@@ -23,6 +23,7 @@ function actives(sel){const keys=[...document.querySelectorAll('#aiCards [data-p
 function state(){const c=D.cfg(),o=D.order(c);$('aiState').textContent=o.length?'Activ: '+o.map((p,i)=>(i?'apoi ':'')+D.PROV[p].name).join(', '):'Niciun motor AI conectat. Estimarea din poză și din descriere este oprită.'}
 $('aiCards').addEventListener('input',e=>{if(e.target.matches('[data-k]')){actives($('aiActive').value);const st=e.target.closest('[data-p]').querySelector('[data-st]');st.style.color='';st.textContent=e.target.value.trim()?'conectat (netestat)':'neconectat'}});
 $('aiCards').addEventListener('click',async e=>{const card=e.target.closest('[data-p]');if(!card)return;const p=card.dataset.p,inp=card.querySelector('[data-k]'),stEl=card.querySelector('[data-st]');
+  if(e.target.closest('[data-get]')&&D.PROV[p].login){await orLogin();return}
   if(e.target.closest('[data-get]')){opened=p;const w=window.open(D.PROV[p].keyUrl,'dc-key','popup,width=520,height=760');if(!w)location.href=D.PROV[p].keyUrl;card.querySelector('[data-tip]').hidden=false;return}
   if(e.target.closest('[data-paste]')){let t='';try{t=(await navigator.clipboard.readText()||'').trim()}catch(err){}
     if(!t){const d=card.querySelector('details');d.open=true;inp.focus();return say('Nu pot citi clipboard-ul. Ține apăsat în câmpul Cheie API → Lipire, apoi Testează.')}
@@ -40,6 +41,22 @@ $('aiCards').addEventListener('click',async e=>{const card=e.target.closest('[da
     catch(err){D.saveCfg(old);stEl.textContent='eroare: '+(err&&err.code==='bad_key'?'cheie respinsă':err&&err.code==='bad_request'?'model invalid':err&&err.code==='network'?'fără conexiune':err&&err.code==='rate_limited'?'limită/credit epuizat':'nu răspunde');stEl.style.color='var(--bad)'}
     finally{b.disabled=false}}});
 $('aiSave').onclick=()=>{const c=read();if(c.active&&!c.keys[c.active])c.active=Object.keys(c.keys)[0]||'';D.saveCfg(c)?say(Object.keys(c.keys).length?'Motoare salvate':'Toate motoarele deconectate'):say('Nu s-a putut salva');actives(c.active);state()};
+/* OpenRouter login (OAuth PKCE) */
+const b64u=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const back=()=>location.origin+location.pathname;
+async function orLogin(){const a=new Uint8Array(48);crypto.getRandomValues(a);const ver=b64u(a);const st=b64u(crypto.getRandomValues(new Uint8Array(12)));
+  const ch=b64u(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(ver)));
+  try{localStorage.setItem('dc-or',JSON.stringify({ver,st,t:Date.now()}))}catch(e){return say('Browserul nu permite salvarea; folosește Lipește cheia.')}
+  location.href='https://openrouter.ai/auth?'+new URLSearchParams({callback_url:back(),code_challenge:ch,code_challenge_method:'S256',state:st,key_label:'Daily Calories'})}
+(async()=>{const q=new URLSearchParams(location.search);const code=q.get('code');if(!code)return;
+  let pend=null;try{pend=JSON.parse(localStorage.getItem('dc-or')||'null')}catch(e){}
+  history.replaceState(null,'',back()+location.hash);
+  if(!pend||(q.get('state')&&q.get('state')!==pend.st))return say('Conectarea OpenRouter nu a putut fi verificată. Încearcă din nou.');
+  try{const r=await fetch('https://openrouter.ai/api/v1/auth/keys',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({code,code_verifier:pend.ver,code_challenge_method:'S256'})});
+    const j=await r.json().catch(()=>({}));if(!r.ok||!j.key)throw new Error(j.error&&j.error.message||('HTTP '+r.status));
+    const c=D.cfg();c.keys.openrouter={key:j.key,model:(c.keys.openrouter||{}).model||''};if(!D.order(c).length||!c.active)c.active='openrouter';D.saveCfg(c);
+    localStorage.removeItem('dc-or');document.querySelector('.tabs [data-v="set"]').click();say('Conectat la OpenRouter. Cheia a fost salvată automat.')}
+  catch(e){say('Conectarea OpenRouter a eșuat: '+String(e.message||e).slice(0,120))}})();
 /* backup */
 const toDataURL=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(b)});
 async function info(){await D.ready;const m=D.mem();const days=[...m.keys()].filter(k=>k.startsWith('days/'));let items=0;days.forEach(k=>items+=((m.get(k)||{}).items||[]).length);
