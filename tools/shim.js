@@ -1,0 +1,83 @@
+/* Daily Calories — local engine: IndexedDB storage, local photos, AI via the user's own API key */
+(()=>{
+const DBN='daily-calories',VER=1;let idb=null,mem=new Map(),photosMem=new Map(),idbOk=true;
+const subs=new Set();const bc=('BroadcastChannel' in window)?new BroadcastChannel('dc-sync'):null;
+function open(){return new Promise((res,rej)=>{let r;try{r=indexedDB.open(DBN,VER)}catch(e){return rej(e)}
+  r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('docs'))d.createObjectStore('docs');if(!d.objectStoreNames.contains('photos'))d.createObjectStore('photos')};
+  r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+function tx(store,mode,fn){return new Promise((res,rej)=>{const t=idb.transaction(store,mode);const s=t.objectStore(store);let out;Promise.resolve(fn(s)).then(v=>out=v);t.oncomplete=()=>res(out);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)})}
+const reqP=r=>new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+async function loadAll(){mem=new Map();if(!idb)return;await tx('docs','readonly',async s=>{const keys=await reqP(s.getAllKeys());const vals=await reqP(s.getAll());keys.forEach((k,i)=>mem.set(k,vals[i]))})}
+const ready=(async()=>{try{idb=await open();await loadAll();try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}}catch(e){idbOk=false;idb=null}})();
+const clone=o=>o==null?o:JSON.parse(JSON.stringify(o));
+const meta={fromCache:false,hasPendingWrites:false};
+const snapDoc=p=>{const d=mem.get(p);return{id:p.split('/').pop(),exists:d!==undefined,data:()=>clone(d),metadata:meta}};
+function notify(){subs.forEach(f=>{try{f()}catch(e){console.error(e)}})}
+async function putDoc(p,d){await ready;mem.set(p,clone(d));if(idb)await tx('docs','readwrite',s=>s.put(clone(d),p));notify();bc&&bc.postMessage('docs')}
+async function delDoc(p){await ready;mem.delete(p);if(idb)await tx('docs','readwrite',s=>s.delete(p));notify();bc&&bc.postMessage('docs')}
+if(bc)bc.onmessage=async()=>{await loadAll();notify()};
+const db={
+  doc(p){return{path:p,id:p.split('/').pop(),
+    async get(){await ready;return snapDoc(p)},
+    set:d=>putDoc(p,d),
+    async update(d){await ready;if(!mem.has(p))throw{code:'invalid_argument',message:'missing'};await putDoc(p,{...mem.get(p),...d})},
+    delete:()=>delDoc(p),
+    async acquire(){return{acquired:true}},
+    onSnapshot(n){const f=()=>n(snapDoc(p));subs.add(f);ready.then(f);return()=>subs.delete(f)}}},
+  collection(c){const pre=c+'/';const list=()=>[...mem.keys()].filter(k=>k.startsWith(pre)&&k.split('/').length===c.split('/').length+1).sort().map(snapDoc);
+    return{path:c,onSnapshot(n){const f=()=>{const docs=list();n({docs,size:docs.length,empty:!docs.length,metadata:meta,docChanges:()=>[]})};subs.add(f);ready.then(f);return()=>subs.delete(f)},
+      async get(){await ready;const docs=list();return{docs,size:docs.length,empty:!docs.length,metadata:meta}},doc:id=>db.doc(pre+id)}}};
+const rid=()=>{const a=new Uint8Array(16);crypto.getRandomValues(a);return [...a].map(b=>b.toString(16).padStart(2,'0')).join('')};
+const assets={async upload(blob){await ready;const id=rid();if(idb)await tx('photos','readwrite',s=>s.put(blob,id));else photosMem.set(id,blob);return{id,url:URL.createObjectURL(blob),sizeBytes:blob.size,contentType:blob.type}},
+  async get(id){await ready;if(!idb)return photosMem.get(id)||null;return await tx('photos','readonly',s=>reqP(s.get(id)))||null},
+  async put(id,blob){await ready;if(idb)await tx('photos','readwrite',s=>s.put(blob,id));else photosMem.set(id,blob)},
+  async keys(){await ready;if(!idb)return[...photosMem.keys()];return await tx('photos','readonly',s=>reqP(s.getAllKeys()))}};
+/* photo <img data-pid> hydration */
+const urls=new Map();
+async function hydrate(img){const id=img.dataset.pid;if(!id||img.dataset.h)return;img.dataset.h='1';
+  let u=urls.get(id);if(!u){const b=await assets.get(id).catch(()=>null);if(!b){img.remove();return}u=URL.createObjectURL(b);urls.set(id,u)}img.src=u}
+new MutationObserver(()=>document.querySelectorAll('img[data-pid]:not([data-h])').forEach(hydrate)).observe(document.documentElement,{childList:true,subtree:true});
+
+/* ---------- AI engines ---------- */
+const PROV={
+  anthropic:{name:'Claude (Anthropic)',model:'claude-haiku-5-5',keyUrl:'https://console.anthropic.com/settings/keys'},
+  openai:{name:'ChatGPT (OpenAI)',model:'gpt-6-luna',keyUrl:'https://platform.openai.com/api-keys'},
+  gemini:{name:'Gemini (Google)',model:'gemini-3.6-flash',keyUrl:'https://aistudio.google.com/apikey'}};
+function cfg(){try{return JSON.parse(localStorage.getItem('dc-ai')||'{}')}catch(e){return{}}}
+function saveCfg(c){try{localStorage.setItem('dc-ai',JSON.stringify(c));return true}catch(e){return false}}
+const b64=blob=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(blob)});
+function parseJSON(t){t=String(t||'').trim();try{return JSON.parse(t)}catch(e){}
+  const f=t.match(/```(?:json)?\s*([\s\S]*?)```/);if(f){try{return JSON.parse(f[1])}catch(e){}}
+  const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a>=0&&b>a){try{return JSON.parse(t.slice(a,b+1))}catch(e){}}
+  throw{code:'invalid_json',message:'Răspuns invalid',text:t}}
+async function ask(prompt,{signal,images}={}){
+  const c=cfg();if(!c.provider||!c.key)throw{code:'no_key',message:'Niciun motor AI configurat'};
+  const model=(c.model||PROV[c.provider].model).trim();
+  const imgs=[];for(const b of [].concat(images||[]))imgs.push({mt:b.type||'image/jpeg',data:await b64(b)});
+  let r,j;
+  try{
+    if(c.provider==='anthropic'){
+      r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal,headers:{'content-type':'application/json','x-api-key':c.key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+        body:JSON.stringify({model,max_tokens:2000,messages:[{role:'user',content:[...imgs.map(i=>({type:'image',source:{type:'base64',media_type:i.mt,data:i.data}})),{type:'text',text:prompt}]}]})});
+      j=await r.json().catch(()=>({}));if(r.ok)return(j.content||[]).filter(x=>x.type==='text').map(x=>x.text).join('\n');
+    }else if(c.provider==='openai'){
+      r=await fetch('https://api.openai.com/v1/responses',{method:'POST',signal,headers:{'content-type':'application/json','authorization':'Bearer '+c.key},
+        body:JSON.stringify({model,input:[{role:'user',content:[{type:'input_text',text:prompt},...imgs.map(i=>({type:'input_image',image_url:`data:${i.mt};base64,${i.data}`}))]}]})});
+      j=await r.json().catch(()=>({}));if(r.ok)return j.output_text||(j.output||[]).flatMap(o=>o.content||[]).filter(x=>x.type==='output_text').map(x=>x.text).join('\n');
+    }else if(c.provider==='gemini'){
+      r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',signal,headers:{'content-type':'application/json','x-goog-api-key':c.key},
+        body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt},...imgs.map(i=>({inline_data:{mime_type:i.mt,data:i.data}}))]}],generationConfig:{responseMimeType:'application/json'}})});
+      j=await r.json().catch(()=>({}));if(r.ok)return((j.candidates||[])[0]?.content?.parts||[]).map(p=>p.text||'').join('\n');
+    }else throw{code:'no_key',message:'Furnizor necunoscut'};
+  }catch(e){if(e&&e.name==='AbortError')throw{code:'cancelled',message:'Oprit'};if(e&&e.code)throw e;throw{code:'network',message:'Nu se poate contacta serverul AI. Verifică internetul.'}}
+  const msg=(j&&(j.error&&(j.error.message||j.error.type)))||('HTTP '+r.status);
+  if(r.status===401||r.status===403)throw{code:'bad_key',message:msg};
+  if(r.status===429)throw{code:'rate_limited',message:msg};
+  if(r.status===404||r.status===400)throw{code:'bad_request',message:msg};
+  throw{code:'upstream_error',message:msg}}
+const sample=async(p,o)=>({text:await ask(p,o),truncated:false});
+sample.json=async(p,o)=>parseJSON(await ask(p,o));
+sample.limits=async()=>({maxPromptBytes:262144,images:{maxCount:4,maxInputBytes:20e6,mediaTypes:['image/jpeg','image/png','image/webp']}});
+window.DC={db,assets,ready,idbOk:()=>idbOk,cfg,saveCfg,PROV,ask,parseJSON,mem:()=>mem,putDoc};
+window.claude={use:async n=>{await ready;return n==='db'?db:n==='assets'?assets:n==='sample'?sample:null}};
+})();

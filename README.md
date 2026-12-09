@@ -1,17 +1,50 @@
 # Daily Calories
 
-Aplicație web pentru monitorizarea caloriilor zilnice, optimizată pentru telefon, în limba română.
+Aplicație pentru monitorizarea caloriilor zilnice, optimizată pentru telefon, în limba română.
 
-- Introducere din pictograme (36 de alimente), din poză sau din descriere (estimare automată, editabilă)
+- Introducere din pictograme (36 de alimente), din poză sau din descriere (estimare AI, editabilă)
 - Mese: mic dejun, prânz, cină, gustare
 - Țintă zilnică opțională cu indicator de progres
 - Istoric pe zile, statistici pe 7 și 30 de zile și pe luni
 - Temă light/dark automată
 
-**Aplicația publicată:** https://claude.ai/artifact/GsphDv8GqxvGZEmyWSkawu
+## Două versiuni
 
-## Important
+| | Versiunea web (acest depozit, rădăcina) | Versiunea Claude (`claude-artifact/`) |
+|---|---|---|
+| Unde rulează | Orice browser, instalabilă pe telefon (PWA), merge offline | Ca artifact în Claude: https://claude.ai/artifact/GsphDv8GqxvGZEmyWSkawu |
+| Unde stau datele | Local, în telefon (IndexedDB), cu export/import JSON | Baza de date partajată a artifactului, citibilă din alte conversații Claude |
+| Estimare din poză | Cu cheia ta API: Claude (Anthropic), ChatGPT (OpenAI) sau Gemini (Google) | Prin contul Claude |
 
-`index.html` rulează ca artifact Claude. Salvarea datelor (`db`), pozele (`assets`) și estimarea din poză (`sample`) vin de la platforma Claude prin `window.claude.use(...)`. Deschis direct din acest depozit (sau prin GitHub Pages), fișierul arată interfața, dar afișează „Offline” și nu poate salva date.
+Cele două versiuni **nu** își sincronizează datele între ele.
 
-Schema bazei de date și instrucțiunile de citire/scriere: [Daily_Calories.md](Daily_Calories.md).
+## Publicare cu GitHub Pages
+
+1. În depozit: **Settings → Pages**.
+2. La **Source** alege **Deploy from a branch**.
+3. La **Branch** alege `main` și folderul `/ (root)`, apoi **Save**.
+4. După 1–2 minute aplicația e la `https://mirceakart1-ui.github.io/calculator-de-calorii/`.
+
+## Instalare pe telefon
+
+- **Android (Chrome):** deschide linkul → meniul ⋮ → „Instalează aplicația”.
+- **iPhone (Safari):** deschide linkul → Partajare → „Adaugă pe ecranul principal”.
+
+## Motor AI
+
+În aplicație: **Setări → Motor AI**. Alegi furnizorul, lipești cheia API și apeși **Testează**.
+
+| Furnizor | Unde obții cheia | Model implicit |
+|---|---|---|
+| Claude (Anthropic) | https://console.anthropic.com/settings/keys | `claude-haiku-5-5` |
+| ChatGPT (OpenAI) | https://platform.openai.com/api-keys | `gpt-6-luna` |
+| Gemini (Google) | https://aistudio.google.com/apikey | `gemini-3.6-flash` |
+
+Cheia se salvează doar în browserul telefonului și se trimite direct furnizorului ales. Abonamentele Claude Pro, ChatGPT Plus sau Gemini Advanced nu dau acces API: cheia API se plătește separat, după utilizare (Gemini are și un nivel gratuit). Modelul se poate schimba în câmpul „Model”.
+
+## Structură
+
+- `index.html`, `manifest.webmanifest`, `sw.js`, iconițe — versiunea web
+- `claude-artifact/index.html` — versiunea Claude (sursa)
+- `tools/` — `shim.js` (stocare locală + motoare AI), `settings.js` (setări, backup, instalare), `build.py` (generează `index.html` din versiunea Claude: `python3 tools/build.py`)
+- `Daily_Calories.md` — schema datelor (aceeași în ambele versiuni)

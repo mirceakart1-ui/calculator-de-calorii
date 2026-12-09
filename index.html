@@ -4,7 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Daily Calories</title>
-<meta name="claude:search" content="Aplicație de telefon pentru monitorizarea caloriilor zilnice, în stilul aplicațiilor cu poză: alegi alimentul dintr-o grilă de pictograme colorate, faci o poză mesei sau o descrii, iar caloriile se calculează sau se estimează automat. Mesele sunt grupate pe mic dejun, prânz, cină și gustări, cu un inel de progres față de ținta zilnică, istoric pe zile și statistici. Jurnal alimentar, contor de calorii.">
+<meta name="description" content="Contor de calorii pe telefon: pictograme, poză, estimare AI, date salvate local."><meta name="claude:search" content="Aplicație de telefon pentru monitorizarea caloriilor zilnice, în stilul aplicațiilor cu poză: alegi alimentul dintr-o grilă de pictograme colorate, faci o poză mesei sau o descrii, iar caloriile se calculează sau se estimează automat. Mesele sunt grupate pe mic dejun, prânz, cină și gustări, cu un inel de progres față de ținta zilnică, istoric pe zile și statistici. Jurnal alimentar, contor de calorii.">
+<meta name="theme-color" content="#ff5a36">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Calorii">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -138,7 +145,7 @@ textarea.inp{padding:12px 14px;min-height:76px;resize:vertical}
 </head>
 <body>
 <main>
-  <div class="top"><h1>Daily Calories</h1><span class="status" id="sync">Se conectează…</span></div>
+  <div class="top"><h1>Daily Calories</h1><span class="status" id="sync">Se încarcă…</span></div>
   <div class="banner" id="banner" hidden></div>
 
   <section class="view" id="v-day">
@@ -189,8 +196,28 @@ textarea.inp{padding:12px 14px;min-height:76px;resize:vertical}
     <input class="inp num" id="target" type="number" inputmode="numeric" min="0" step="10" placeholder="Fără țintă">
     <p class="hint">Lasă gol pentru a dezactiva ținta. Indicatorul de progres apare doar când ținta e setată.</p>
     <div class="row2" style="margin-top:12px"><button class="btn" id="saveTarget">Salvează</button><button class="btn s" id="clearTarget">Elimină ținta</button></div>
-    <h2>Despre date</h2>
-    <p class="hint">Datele se salvează în baza de date a aplicației (colecțiile <b>days</b> și <b>settings</b>), cu datele calendaristice în fusul orar Europe/Bucharest. Pozele se păstrează ca fișiere ale aplicației. Estimările din poză sau descriere sunt aproximative și pot fi corectate înainte de salvare.</p>
+    <h2>Motor AI</h2>
+    <p class="hint">Pentru estimarea caloriilor din poză sau din descriere, alege un furnizor și lipește cheia ta API. Cheia rămâne doar pe acest telefon și se trimite doar furnizorului ales.</p>
+    <label for="aiProv">Furnizor</label>
+    <select class="inp" id="aiProv"><option value="">Fără AI</option><option value="anthropic">Claude (Anthropic)</option><option value="openai">ChatGPT (OpenAI)</option><option value="gemini">Gemini (Google)</option></select>
+    <div id="aiBox" hidden>
+      <label for="aiKey">Cheie API <span id="aiKeyName" class="hint"></span></label>
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px"><input class="inp" id="aiKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="sb" id="aiShow">Arată</button></div>
+      <p class="hint">Obții cheia de la <a id="aiLink" target="_blank" rel="noopener" style="color:var(--acc)"></a></p>
+      <label for="aiModel">Model (opțional)</label>
+      <input class="inp" id="aiModel" autocomplete="off" autocapitalize="off" spellcheck="false">
+    </div>
+    <div class="row2" style="margin-top:12px"><button class="btn" id="aiSave">Salvează</button><button class="btn s" id="aiTest">Testează</button></div>
+    <p class="hint" id="aiState" aria-live="polite"></p>
+    <h2>Copie de siguranță</h2>
+    <p class="hint">Datele stau doar pe acest telefon, în browser. Fă periodic o copie și păstreaz-o (de ex. în Google Drive). Dacă ștergi datele browserului sau schimbi telefonul, le recuperezi cu Importă.</p>
+    <label class="chk"><input type="checkbox" id="bkPh" checked> Include pozele</label>
+    <div class="row2" style="margin-top:8px"><button class="btn" id="bkExp">Exportă</button><button class="btn s" id="bkImp">Importă</button></div>
+    <input type="file" id="bkFile" accept="application/json,.json" class="vh" tabindex="-1" aria-hidden="true">
+    <p class="hint" id="bkInfo"></p>
+    <h2>Instalare pe telefon</h2>
+    <button class="btn s" id="instBtn" hidden>Instalează aplicația</button>
+    <p class="hint"><b>Android (Chrome):</b> meniul ⋮ → „Instalează aplicația” sau „Adaugă pe ecranul de pornire”.<br><b>iPhone (Safari):</b> butonul Partajare → „Adaugă pe ecranul principal”.<br>După instalare, aplicația pornește și fără internet. Datele calendaristice folosesc fusul orar Europe/Bucharest.</p>
   </section>
 </main>
 
@@ -210,6 +237,92 @@ textarea.inp{padding:12px 14px;min-height:76px;resize:vertical}
   <div class="acts"><button class="btn d" id="cfYes">Șterge definitiv</button><button class="btn s" id="cfNo">Anulează</button></div></div></div>
 <div class="toast" id="toast" hidden></div>
 
+<script>
+/* Daily Calories — local engine: IndexedDB storage, local photos, AI via the user's own API key */
+(()=>{
+const DBN='daily-calories',VER=1;let idb=null,mem=new Map(),photosMem=new Map(),idbOk=true;
+const subs=new Set();const bc=('BroadcastChannel' in window)?new BroadcastChannel('dc-sync'):null;
+function open(){return new Promise((res,rej)=>{let r;try{r=indexedDB.open(DBN,VER)}catch(e){return rej(e)}
+  r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('docs'))d.createObjectStore('docs');if(!d.objectStoreNames.contains('photos'))d.createObjectStore('photos')};
+  r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+function tx(store,mode,fn){return new Promise((res,rej)=>{const t=idb.transaction(store,mode);const s=t.objectStore(store);let out;Promise.resolve(fn(s)).then(v=>out=v);t.oncomplete=()=>res(out);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)})}
+const reqP=r=>new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+async function loadAll(){mem=new Map();if(!idb)return;await tx('docs','readonly',async s=>{const keys=await reqP(s.getAllKeys());const vals=await reqP(s.getAll());keys.forEach((k,i)=>mem.set(k,vals[i]))})}
+const ready=(async()=>{try{idb=await open();await loadAll();try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}}catch(e){idbOk=false;idb=null}})();
+const clone=o=>o==null?o:JSON.parse(JSON.stringify(o));
+const meta={fromCache:false,hasPendingWrites:false};
+const snapDoc=p=>{const d=mem.get(p);return{id:p.split('/').pop(),exists:d!==undefined,data:()=>clone(d),metadata:meta}};
+function notify(){subs.forEach(f=>{try{f()}catch(e){console.error(e)}})}
+async function putDoc(p,d){await ready;mem.set(p,clone(d));if(idb)await tx('docs','readwrite',s=>s.put(clone(d),p));notify();bc&&bc.postMessage('docs')}
+async function delDoc(p){await ready;mem.delete(p);if(idb)await tx('docs','readwrite',s=>s.delete(p));notify();bc&&bc.postMessage('docs')}
+if(bc)bc.onmessage=async()=>{await loadAll();notify()};
+const db={
+  doc(p){return{path:p,id:p.split('/').pop(),
+    async get(){await ready;return snapDoc(p)},
+    set:d=>putDoc(p,d),
+    async update(d){await ready;if(!mem.has(p))throw{code:'invalid_argument',message:'missing'};await putDoc(p,{...mem.get(p),...d})},
+    delete:()=>delDoc(p),
+    async acquire(){return{acquired:true}},
+    onSnapshot(n){const f=()=>n(snapDoc(p));subs.add(f);ready.then(f);return()=>subs.delete(f)}}},
+  collection(c){const pre=c+'/';const list=()=>[...mem.keys()].filter(k=>k.startsWith(pre)&&k.split('/').length===c.split('/').length+1).sort().map(snapDoc);
+    return{path:c,onSnapshot(n){const f=()=>{const docs=list();n({docs,size:docs.length,empty:!docs.length,metadata:meta,docChanges:()=>[]})};subs.add(f);ready.then(f);return()=>subs.delete(f)},
+      async get(){await ready;const docs=list();return{docs,size:docs.length,empty:!docs.length,metadata:meta}},doc:id=>db.doc(pre+id)}}};
+const rid=()=>{const a=new Uint8Array(16);crypto.getRandomValues(a);return [...a].map(b=>b.toString(16).padStart(2,'0')).join('')};
+const assets={async upload(blob){await ready;const id=rid();if(idb)await tx('photos','readwrite',s=>s.put(blob,id));else photosMem.set(id,blob);return{id,url:URL.createObjectURL(blob),sizeBytes:blob.size,contentType:blob.type}},
+  async get(id){await ready;if(!idb)return photosMem.get(id)||null;return await tx('photos','readonly',s=>reqP(s.get(id)))||null},
+  async put(id,blob){await ready;if(idb)await tx('photos','readwrite',s=>s.put(blob,id));else photosMem.set(id,blob)},
+  async keys(){await ready;if(!idb)return[...photosMem.keys()];return await tx('photos','readonly',s=>reqP(s.getAllKeys()))}};
+/* photo <img data-pid> hydration */
+const urls=new Map();
+async function hydrate(img){const id=img.dataset.pid;if(!id||img.dataset.h)return;img.dataset.h='1';
+  let u=urls.get(id);if(!u){const b=await assets.get(id).catch(()=>null);if(!b){img.remove();return}u=URL.createObjectURL(b);urls.set(id,u)}img.src=u}
+new MutationObserver(()=>document.querySelectorAll('img[data-pid]:not([data-h])').forEach(hydrate)).observe(document.documentElement,{childList:true,subtree:true});
+
+/* ---------- AI engines ---------- */
+const PROV={
+  anthropic:{name:'Claude (Anthropic)',model:'claude-haiku-5-5',keyUrl:'https://console.anthropic.com/settings/keys'},
+  openai:{name:'ChatGPT (OpenAI)',model:'gpt-6-luna',keyUrl:'https://platform.openai.com/api-keys'},
+  gemini:{name:'Gemini (Google)',model:'gemini-3.6-flash',keyUrl:'https://aistudio.google.com/apikey'}};
+function cfg(){try{return JSON.parse(localStorage.getItem('dc-ai')||'{}')}catch(e){return{}}}
+function saveCfg(c){try{localStorage.setItem('dc-ai',JSON.stringify(c));return true}catch(e){return false}}
+const b64=blob=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(blob)});
+function parseJSON(t){t=String(t||'').trim();try{return JSON.parse(t)}catch(e){}
+  const f=t.match(/```(?:json)?\s*([\s\S]*?)```/);if(f){try{return JSON.parse(f[1])}catch(e){}}
+  const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a>=0&&b>a){try{return JSON.parse(t.slice(a,b+1))}catch(e){}}
+  throw{code:'invalid_json',message:'Răspuns invalid',text:t}}
+async function ask(prompt,{signal,images}={}){
+  const c=cfg();if(!c.provider||!c.key)throw{code:'no_key',message:'Niciun motor AI configurat'};
+  const model=(c.model||PROV[c.provider].model).trim();
+  const imgs=[];for(const b of [].concat(images||[]))imgs.push({mt:b.type||'image/jpeg',data:await b64(b)});
+  let r,j;
+  try{
+    if(c.provider==='anthropic'){
+      r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal,headers:{'content-type':'application/json','x-api-key':c.key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+        body:JSON.stringify({model,max_tokens:2000,messages:[{role:'user',content:[...imgs.map(i=>({type:'image',source:{type:'base64',media_type:i.mt,data:i.data}})),{type:'text',text:prompt}]}]})});
+      j=await r.json().catch(()=>({}));if(r.ok)return(j.content||[]).filter(x=>x.type==='text').map(x=>x.text).join('\n');
+    }else if(c.provider==='openai'){
+      r=await fetch('https://api.openai.com/v1/responses',{method:'POST',signal,headers:{'content-type':'application/json','authorization':'Bearer '+c.key},
+        body:JSON.stringify({model,input:[{role:'user',content:[{type:'input_text',text:prompt},...imgs.map(i=>({type:'input_image',image_url:`data:${i.mt};base64,${i.data}`}))]}]})});
+      j=await r.json().catch(()=>({}));if(r.ok)return j.output_text||(j.output||[]).flatMap(o=>o.content||[]).filter(x=>x.type==='output_text').map(x=>x.text).join('\n');
+    }else if(c.provider==='gemini'){
+      r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',signal,headers:{'content-type':'application/json','x-goog-api-key':c.key},
+        body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt},...imgs.map(i=>({inline_data:{mime_type:i.mt,data:i.data}}))]}],generationConfig:{responseMimeType:'application/json'}})});
+      j=await r.json().catch(()=>({}));if(r.ok)return((j.candidates||[])[0]?.content?.parts||[]).map(p=>p.text||'').join('\n');
+    }else throw{code:'no_key',message:'Furnizor necunoscut'};
+  }catch(e){if(e&&e.name==='AbortError')throw{code:'cancelled',message:'Oprit'};if(e&&e.code)throw e;throw{code:'network',message:'Nu se poate contacta serverul AI. Verifică internetul.'}}
+  const msg=(j&&(j.error&&(j.error.message||j.error.type)))||('HTTP '+r.status);
+  if(r.status===401||r.status===403)throw{code:'bad_key',message:msg};
+  if(r.status===429)throw{code:'rate_limited',message:msg};
+  if(r.status===404||r.status===400)throw{code:'bad_request',message:msg};
+  throw{code:'upstream_error',message:msg}}
+const sample=async(p,o)=>({text:await ask(p,o),truncated:false});
+sample.json=async(p,o)=>parseJSON(await ask(p,o));
+sample.limits=async()=>({maxPromptBytes:262144,images:{maxCount:4,maxInputBytes:20e6,mediaTypes:['image/jpeg','image/png','image/webp']}});
+window.DC={db,assets,ready,idbOk:()=>idbOk,cfg,saveCfg,PROV,ask,parseJSON,mem:()=>mem,putDoc};
+window.claude={use:async n=>{await ready;return n==='db'?db:n==='assets'?assets:n==='sample'?sample:null}};
+})();
+
+</script>
 <script>
 {
 const TZ='Europe/Bucharest';
@@ -344,7 +457,7 @@ function guessIcon(name){const n=norm(name);const pairs=[['pui','pui'],['orez','
 /* ---------- render ---------- */
 function dayItems(d){return itemsOf(days[d]).slice().sort((a,b)=>String(a.t).localeCompare(String(b.t)))}
 const sum=arr=>arr.reduce((s,i)=>s+(+i.kcal||0),0);
-function picHTML(i){return svgI(i.icon||guessIcon(i.name))+(assetOk(i.photo)?`<img src="/_blob/${i.photo}" alt="" loading="lazy" onerror="this.remove()">`:'')}
+function picHTML(i){return svgI(i.icon||guessIcon(i.name))+(assetOk(i.photo)?`<img data-pid="${i.photo}" alt="">`:'')}
 function renderDay(){
   const t=today();$('dTitle').textContent=cur===t?'Azi':cur===addDays(t,-1)?'Ieri':cur===addDays(t,1)?'Mâine':longDate(cur).split(',')[0];
   $('dSub').textContent=longDate(cur).replace(/^[^,]+,\s*/,'');$('dPick').value=cur;
@@ -525,7 +638,8 @@ Răspunde DOAR cu JSON: {"items":[{"name":"Orez alb fiert","quantity":150,"unit"
       if(c==='cancelled')$('pState').innerHTML='';
       else if(['not_granted','sampling_disabled','not_declared','capability_disabled','capability_removed'].includes(c)){$('pEst').hidden=true;$('pNoAi').hidden=false;$('pState').innerHTML='';if(!rows.length)$('pAdd').click()}
       else if(c==='images_unavailable'){canImg=false;$('pState').innerHTML='<p class="hint">Poza nu poate fi analizată aici. Scrie o descriere și apasă din nou.</p>'}
-      else $('pState').innerHTML=`<p class="hint">${c==='rate_limited'?'Prea multe cereri acum. Încearcă puțin mai târziu.':c==='refused'?'Nu am putut analiza această poză.':'Estimarea nu a reușit. Încearcă din nou.'}</p>`}
+      else if(c==='no_key'){$('pState').innerHTML='<p class="hint">Nu ai ales un motor AI. Mergi la Setări → Motor AI (Claude, ChatGPT sau Gemini) sau completează alimentele manual mai jos.</p>';if(!rows.length)$('pAdd').click()}
+      else $('pState').innerHTML=`<p class="hint">${c==='rate_limited'?'Prea multe cereri sau credit epuizat la furnizorul AI. Încearcă mai târziu.':c==='bad_key'?'Cheia API nu este acceptată. Verifică în Setări → Motor AI.':c==='bad_request'?'Furnizorul a refuzat cererea (model greșit?): '+esc(String(e.message||'').slice(0,160)):c==='network'?'Fără internet sau serverul AI nu răspunde.':c==='refused'?'Nu am putut analiza această poză.':'Estimarea nu a reușit: '+esc(String(e&&e.message||'').slice(0,160))}</p>`}
     finally{ctl=null;if($('pEst'))$('pEst').disabled=false}};
   $('pEst').onclick=estimate;
   $('pOk').onclick=async()=>{const on=rows.filter(r=>r.on&&r.name.trim()&&r.quantity>0);if(!on.length)return toast('Completează numele și cantitatea');
@@ -542,7 +656,7 @@ function openItem(id){
   const it=itemsOf(days[cur]).find(i=>i.id===id);if(!it)return;const d=cur;selMeal=MN[it.meal]?it.meal:mealFor(hourOf(it.t));
   let icon=IC[it.icon]?it.icon:guessIcon(it.name),newPhoto=null,dropPhoto=false,purl=null;
   openSheet(`<h3>Modifică înregistrarea</h3><p class="hint" style="margin-top:-4px">${esc(longDate(d))} · ${esc(hm(it.t))}${it.ai?' · estimat':''}</p>
-  <div class="photo" id="ePhoto"${assetOk(it.photo)?'':' hidden'}>${assetOk(it.photo)?`<img src="/_blob/${it.photo}" alt="Poza mesei">`:''}</div>
+  <div class="photo" id="ePhoto"${assetOk(it.photo)?'':' hidden'}>${assetOk(it.photo)?`<img data-pid="${it.photo}" alt="Poza mesei">`:''}</div>
   <div class="row2"><button class="btn s" id="eCam">${assetOk(it.photo)?'Schimbă poza':'Adaugă poză'}</button><button class="btn s" id="eGal">Din galerie</button></div>
   <button class="btn s" id="eNoPh" style="margin-top:10px"${assetOk(it.photo)?'':' hidden'}>Scoate poza</button>
   <div style="margin-top:12px">${mealChips('mc4')}</div>
@@ -624,19 +738,73 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()})
 
 /* ---------- start ---------- */
 render();
-const timer=setTimeout(()=>{if(!loaded){$('sync').textContent='Fără conexiune';$('banner').hidden=false;$('banner').textContent='Datele nu pot fi încărcate încă. Verifică conexiunea și că ești autentificat în Claude.'}},10000);
+const timer=setTimeout(()=>{if(!loaded){$('sync').textContent='Fără conexiune';$('banner').hidden=false;$('banner').textContent='Datele locale nu pot fi încărcate. Reîncarcă pagina.'}},10000);
 (async()=>{
   const C=window.claude;
   if(C){C.use('assets').then(a=>{assets=a||null}).catch(()=>{});
     C.use('sample').then(async s=>{sample=s||null;if(sample){try{const l=await sample.limits();canImg=!!(l&&l.images)}catch(e){canImg=false}}}).catch(()=>{})}
   try{db=C&&await C.use('db')}catch(e){db=null}
-  if(!db){clearTimeout(timer);$('sync').textContent='Offline';$('banner').hidden=false;$('banner').textContent='Baza de date nu este disponibilă în această vizualizare. Deschide aplicația din Claude, autentificat.';return}
-  let gotD=false,gotS=false;const ready=()=>{if(gotD&&gotS){loaded=true;clearTimeout(timer);$('banner').hidden=true;$('sync').textContent='Sincronizat'}};
+  if(!db){clearTimeout(timer);$('sync').textContent='Offline';$('banner').hidden=false;$('banner').textContent='Stocarea locală nu este disponibilă în acest browser.';return}
+  let gotD=false,gotS=false;const ready=()=>{if(gotD&&gotS){loaded=true;clearTimeout(timer);$('banner').hidden=true;$('sync').textContent='Salvat pe telefon'}};
   const err=e=>{$('sync').textContent='Eroare de sincronizare';$('banner').hidden=false;$('banner').textContent='Conexiunea cu baza de date s-a întrerupt ('+(e&&e.code||'eroare')+'). Reîncarcă pagina.'};
   db.collection('days').onSnapshot(s=>{const o={};s.docs.forEach(d=>{if(d.exists)o[d.id]=d.data()});days=o;if(!s.metadata.fromCache)gotD=true;ready();render()},err);
   db.doc('settings/main').onSnapshot(s=>{settings=normS(s.exists?JSON.parse(JSON.stringify(s.data())):null);if(!s.metadata.fromCache)gotS=true;ready();render()},err);
 })();
 }
+</script>
+<script>
+/* Daily Calories — local settings: AI engine, backup, install */
+{
+const $=id=>document.getElementById(id);const D=window.DC;
+const say=m=>{const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(say.t);say.t=setTimeout(()=>t.hidden=true,2600)};
+/* AI engine */
+function fillAI(){const c=D.cfg();$('aiProv').value=c.provider||'';$('aiKey').value=c.key||'';$('aiModel').value=c.model||'';syncAI()}
+function syncAI(){const p=$('aiProv').value,P=D.PROV[p];$('aiBox').hidden=!p;
+  if(P){$('aiModel').placeholder=P.model;$('aiLink').href=P.keyUrl;$('aiLink').textContent=P.keyUrl.replace('https://','');$('aiKeyName').textContent=P.name}
+  const c=D.cfg();$('aiState').textContent=c.provider&&c.key?'Activ: '+D.PROV[c.provider].name+' · '+(c.model||D.PROV[c.provider].model):'Niciun motor AI activ. Estimarea din poză și din descriere este oprită.'}
+$('aiProv').onchange=syncAI;
+$('aiShow').onclick=()=>{const k=$('aiKey');k.type=k.type==='password'?'text':'password';$('aiShow').textContent=k.type==='password'?'Arată':'Ascunde'};
+$('aiSave').onclick=()=>{const p=$('aiProv').value,k=$('aiKey').value.trim();if(p&&!k)return say('Lipește cheia API');
+  D.saveCfg(p?{provider:p,key:k,model:$('aiModel').value.trim()}:{})?say(p?'Motor AI salvat':'Motor AI dezactivat'):say('Nu s-a putut salva');syncAI()};
+$('aiTest').onclick=async()=>{const p=$('aiProv').value,k=$('aiKey').value.trim();if(!p||!k)return say('Alege furnizorul și lipește cheia');
+  const old=D.cfg();D.saveCfg({provider:p,key:k,model:$('aiModel').value.trim()});$('aiTest').disabled=true;$('aiState').textContent='Se testează…';
+  try{const r=D.parseJSON(await D.ask('Răspunde doar cu JSON: {"ok":true}'));$('aiState').textContent=r&&r.ok?'Conexiune reușită. Motorul AI este salvat și activ.':'Răspuns neașteptat, dar cheia funcționează.'}
+  catch(e){D.saveCfg(old);$('aiState').textContent='Test eșuat: '+(e&&e.code==='bad_key'?'cheia nu este acceptată':e&&e.code==='bad_request'?'model sau cerere invalidă ('+(e.message||'')+')':e&&e.message||'eroare')+'. Setările anterioare au rămas.'}
+  finally{$('aiTest').disabled=false}};
+/* backup */
+const toDataURL=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(b)});
+async function info(){await D.ready;const m=D.mem();const days=[...m.keys()].filter(k=>k.startsWith('days/'));let items=0;days.forEach(k=>items+=((m.get(k)||{}).items||[]).length);
+  const ph=(await D.assets.keys()).length;let s='';try{const e=await navigator.storage.estimate();s=` · ${(e.usage/1048576).toFixed(1)} MB folosiți`}catch(e){}
+  $('bkInfo').textContent=`${days.length} zile, ${items} înregistrări, ${ph} poze${s}.`+(D.idbOk()?'':' Atenție: stocarea locală nu este disponibilă în acest browser (mod privat?) — datele se pierd la închidere.')}
+$('bkExp').onclick=async()=>{$('bkExp').disabled=true;try{await D.ready;const m=D.mem();const out={app:'daily-calories',format:1,exportedAt:new Date().toISOString(),days:{},settings:m.get('settings/main')||null,photos:{}};
+  for(const[k,v]of m)if(k.startsWith('days/'))out.days[k.slice(5)]=v;
+  if($('bkPh').checked)for(const id of await D.assets.keys()){const b=await D.assets.get(id);if(b)out.photos[id]=await toDataURL(b)}
+  const blob=new Blob([JSON.stringify(out)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download='daily-calories-'+new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Bucharest'}).format(new Date())+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);say('Copie de siguranță descărcată')}
+  catch(e){say('Exportul a eșuat')}finally{$('bkExp').disabled=false}};
+$('bkImp').onclick=()=>{$('bkFile').value='';$('bkFile').click()};
+$('bkFile').onchange=async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;
+  let j;try{j=JSON.parse(await f.text())}catch(err){return say('Fișier invalid')}
+  if(!j||j.app!=='daily-calories'||typeof j.days!=='object')return say('Nu este o copie Daily Calories');
+  await D.ready;const m=D.mem();let n=0,nd=0;
+  for(const[date,doc]of Object.entries(j.days)){if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!doc||!Array.isArray(doc.items))continue;
+    const curD=m.get('days/'+date)||{date,items:[]};const byId=new Map((curD.items||[]).map(i=>[i.id,i]));
+    doc.items.forEach(i=>{if(i&&i.id){if(!byId.has(i.id))n++;byId.set(i.id,i)}});
+    await D.putDoc('days/'+date,{...doc,...curD,date,items:[...byId.values()]});nd++}
+  if(j.settings&&typeof j.settings==='object'){const s=m.get('settings/main')||{dailyTarget:null,customFoods:[],hidden:[]};
+    const cf=new Map((s.customFoods||[]).map(x=>[x.id,x]));(j.settings.customFoods||[]).forEach(x=>{if(x&&x.id&&!cf.has(x.id))cf.set(x.id,x)});
+    await D.putDoc('settings/main',{...s,dailyTarget:s.dailyTarget??j.settings.dailyTarget??null,customFoods:[...cf.values()],hidden:[...new Set([...(s.hidden||[]),...(j.settings.hidden||[])])]})}
+  let np=0;for(const[id,u]of Object.entries(j.photos||{})){if(!/^[A-Za-z0-9_-]{8,64}$/.test(id)||typeof u!=='string'||!u.startsWith('data:image/'))continue;
+    try{const b=await (await fetch(u)).blob();await D.assets.put(id,b);np++}catch(err){}}
+  say(`Importat: ${n} înregistrări noi în ${nd} zile, ${np} poze`);info()};
+document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b&&b.dataset.v==='set'){fillAI();info()}});
+fillAI();
+/* PWA */
+if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+let bip=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();bip=e;$('instBtn').hidden=false});
+$('instBtn').onclick=async()=>{if(!bip)return;bip.prompt();await bip.userChoice.catch(()=>{});bip=null;$('instBtn').hidden=true};
+}
+
 </script>
 </body>
 </html>
