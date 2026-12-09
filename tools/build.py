@@ -42,6 +42,7 @@ rep('''    <h2>Despre date</h2>
     <h2>Instalare pe telefon</h2>
     <button class="btn s" id="instBtn" hidden>Instalează aplicația</button>
     <p class="hint"><b>Android (Chrome):</b> meniul ⋮ → „Instalează aplicația” sau „Adaugă pe ecranul de pornire”.<br><b>iPhone (Safari):</b> butonul Partajare → „Adaugă pe ecranul principal”.<br>După instalare, aplicația pornește și fără internet. Datele calendaristice folosesc fusul orar Europe/Bucharest.</p>''')
+rep('<div class="ver" id="ver">v2.4</div>', '<div class="ver" id="ver">v2.4 web</div>')
 # status texts
 rep("$('sync').textContent='Sincronizat'", "$('sync').textContent='Salvat pe telefon'")
 rep("'Datele nu pot fi încărcate încă. Verifică conexiunea și că ești autentificat în Claude.'", "'Datele locale nu pot fi încărcate. Reîncarcă pagina.'")
