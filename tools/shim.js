@@ -40,11 +40,12 @@ new MutationObserver(()=>document.querySelectorAll('img[data-pid]:not([data-h])'
 
 /* ---------- AI engines ---------- */
 const PROV={
+  gemini:{name:'Gemini (Google) — GRATUIT',model:'gemini-3.5-flash',free:['gemini-3.5-flash','gemini-2.5-flash','gemini-3.1-flash-lite','gemini-2.5-flash-lite'],keyUrl:'https://aistudio.google.com/apikey',re:/^AIza[0-9A-Za-z_-]{20,}$/,
+    how:'Gratuit, fără card. Apeși „Obține cheia”, intri cu Gmail-ul, apeși „Create API key”, copiezi cheia (începe cu AIza), revii și apeși „Lipește cheia”. Pe nivelul gratuit Google poate folosi pozele trimise ca să-și îmbunătățească produsele.'},
   openrouter:{name:'OpenRouter (Claude, GPT, Gemini — un singur cont)',model:'~anthropic/claude-haiku-latest',keyUrl:'https://openrouter.ai/settings/keys',re:/^sk-or-[0-9A-Za-z_-]{20,}$/,login:true,
     models:['~anthropic/claude-haiku-latest','~anthropic/claude-sonnet-latest','~openai/gpt-sol-latest'],
     how:'Apeși „Conectează-te”, intri cu Google sau email pe OpenRouter, apeși „Authorize” și revii automat aici, cu cheia pusă. Adaugă credit la openrouter.ai/settings/credits. Din același cont alegi modelul: Claude, GPT sau Gemini.'},
-  gemini:{name:'Gemini (Google)',model:'gemini-3.6-flash',keyUrl:'https://aistudio.google.com/apikey',re:/^AIza[0-9A-Za-z_-]{20,}$/,
-    how:'Intră cu contul Google → apasă „Create API key” → apasă iconița de copiere. Cheia începe cu AIza. Are nivel gratuit.'},
+
   anthropic:{name:'Claude (Anthropic)',model:'claude-haiku-5-5',keyUrl:'https://console.anthropic.com/settings/keys',re:/^sk-ant-[0-9A-Za-z_-]{20,}$/,
     how:'Intră în cont → „Create Key” → dă-i un nume → copiază cheia. Începe cu sk-ant-. Ai nevoie de credit la Billing (separat de abonamentul Claude).'},
   openai:{name:'ChatGPT (OpenAI)',model:'gpt-6-luna',keyUrl:'https://platform.openai.com/api-keys',re:/^sk-(?!ant-|or-)[0-9A-Za-z_-]{20,}$/,
@@ -63,8 +64,9 @@ function parseJSON(t){t=String(t||'').trim();try{return JSON.parse(t)}catch(e){}
 let last=null;
 async function ask(prompt,o={}){const c=cfg();const ord=o.only?[o.only]:order(c);if(!ord.length)throw{code:'no_key',message:'Niciun motor AI configurat'};
   let err=null;for(const p of ord){const k=c.keys[p]||{};if(!k.key&&!o.only){continue}
-    try{const t=await askOne(p,k.key||'',(k.model||PROV[p].model).trim(),prompt,o);last=p;return t}
-    catch(e){if(e&&e.code==='cancelled')throw e;err=e;if(e)e.provider=PROV[p].name}}
+    const models=k.model?[k.model.trim()]:(PROV[p].free||[PROV[p].model]);
+    for(const m of models){try{const t=await askOne(p,k.key||'',m,prompt,o);last=p;return t}
+      catch(e){if(e&&e.code==='cancelled')throw e;err=e;if(e)e.provider=PROV[p].name;if(!(e&&(e.code==='bad_request'||e.code==='rate_limited')))break}}}
   throw err||{code:'no_key',message:'Niciun motor AI configurat'}}
 async function askOne(provider,key,model,prompt,{signal,images}={}){
   const c={provider,key};

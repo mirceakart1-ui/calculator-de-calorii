@@ -51,7 +51,7 @@ rep('<p class="hint" id="pNoAi" ${sample?\'hidden\':\'\'}>Estimarea automată nu
     '<p class="hint" id="pNoAi" ${sample?\'hidden\':\'\'}>Estimarea automată nu este disponibilă aici. Completează alimentele mai jos.</p>')
 # AI error messages
 rep("""else $('pState').innerHTML=`<p class="hint">${c==='rate_limited'?'Prea multe cereri acum. Încearcă puțin mai târziu.':c==='refused'?'Nu am putut analiza această poză.':'Estimarea nu a reușit. Încearcă din nou.'}</p>`}""",
-"""else if(c==='no_key'){$('pState').innerHTML='<p class="hint">Nu ai ales un motor AI. Mergi la Setări → Motor AI (Claude, ChatGPT sau Gemini) sau completează alimentele manual mai jos.</p>';if(!rows.length)$('pAdd').click()}
+"""else if(c==='no_key'){$('pState').innerHTML='<p class="hint">Nu ai conectat un motor AI. Gratuit: Setări → Motoare AI → Gemini → „Obține cheia” → „Lipește cheia”. Până atunci, completează alimentele manual mai jos.</p>';if(!rows.length)$('pAdd').click()}
       else $('pState').innerHTML=`<p class="hint">${c==='rate_limited'?'Prea multe cereri sau credit epuizat la furnizorul AI. Încearcă mai târziu.':c==='bad_key'?'Cheia API nu este acceptată. Verifică în Setări → Motor AI.':c==='bad_request'?'Furnizorul a refuzat cererea (model greșit?): '+esc(String(e.message||'').slice(0,160)):c==='network'?'Fără internet sau serverul AI nu răspunde.':c==='refused'?'Nu am putut analiza această poză.':'Estimarea nu a reușit: '+esc(String(e&&e.message||'').slice(0,160))}</p>`}""")
 # meta description
 rep('<meta name="claude:search" content="', '<meta name="description" content="Contor de calorii pe telefon: pictograme, poză, estimare AI, date salvate local."><meta name="claude:search" content="')
