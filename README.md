@@ -20,6 +20,9 @@ Cele două versiuni **nu** își sincronizează datele între ele.
 
 ## Publicare cu GitHub Pages
 
+Activ la: https://mirceakart1-ui.github.io/calculator-de-calorii/
+
+
 1. În depozit: **Settings → Pages**.
 2. La **Source** alege **Deploy from a branch**.
 3. La **Branch** alege `main` și folderul `/ (root)`, apoi **Save**.
@@ -32,7 +35,7 @@ Cele două versiuni **nu** își sincronizează datele între ele.
 
 ## Motor AI
 
-În aplicație: **Setări → Motor AI**. Alegi furnizorul, lipești cheia API și apeși **Testează**.
+În aplicație: **Setări → Motoare AI**. Poți conecta toate trei deodată: lipești cheia fiecăruia, apeși **Testează**, alegi **Motorul principal** și **Salvează motoarele**. Cu opțiunea „încearcă automat celelalte”, dacă motorul principal nu răspunde (cheie greșită, credit epuizat, server căzut), estimarea trece la următorul. Mesajul estimării arată ce motor a răspuns.
 
 | Furnizor | Unde obții cheia | Model implicit |
 |---|---|---|
