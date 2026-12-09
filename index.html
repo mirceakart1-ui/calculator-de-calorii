@@ -152,7 +152,7 @@ main{position:relative}
 </head>
 <body>
 <main>
-  <div class="ver" id="ver">v2.9 web</div>
+  <div class="ver" id="ver">v2.10 web</div>
   <div class="top"><h1>Daily Calories</h1><span class="status" id="sync">Se încarcă…</span></div>
   <div class="banner" id="banner" hidden></div>
 
@@ -685,9 +685,10 @@ function openPhoto(blob){
     <div class="g3"><label style="margin:0"><span class="fl">Cantitate</span><span class="suf" data-u="${esc(r.unit)}"><input class="inp num" data-k="quantity" type="number" inputmode="decimal" step="any" min="0" value="${esc(r.quantity)}"></span></label><label style="margin:0"><span class="fl">Unitate</span><select class="inp" data-k="unit">${UNITS.map(u=>uopt(u,r.unit)).join('')}</select></label><label style="margin:0"><span class="fl">Calorii (kcal)</span><span class="suf" data-u="kcal"><input class="inp num" data-k="kcal" type="number" inputmode="numeric" min="0" value="${esc(r.kcal)}"></span></label></div><p class="hint" data-pc style="margin:4px 0 0 2px;opacity:.8">${esc(pcs(r.quantity,r.unit,r.pieceG))}</p></div>`).join('');tot()};
   $('pRows').oninput=e=>{const box=e.target.closest('[data-r]');if(!box)return;const r=rows[+box.dataset.r],k=e.target.dataset.k;setTimeout(()=>{const pc=box.querySelector('[data-pc]');if(pc)pc.textContent=pcs(r.quantity,r.unit,r.pieceG)});
     if(k==='name'){r.name=e.target.value;r.icon=r.icon==='farfurie'?guessIcon(r.name):r.icon}
-    else if(k==='kcal'){r.kcal=Math.max(0,Math.round(numv(e.target)||0));r.kt=true;r.ai=false}
-    else if(k==='quantity'||k==='unit'){const oq=(+r.quantity||0)*(MUL[r.unit]||1),ou=r.unit;r[k]=k==='unit'?e.target.value:numv(e.target);if(k==='unit')box.querySelector('[data-k=quantity]').parentNode.dataset.u=r.unit;
-      const nq=(+r.quantity||0)*(MUL[r.unit]||1);if(oq>0&&nq>0&&famOf(ou)===famOf(r.unit)&&!r.kt){r.kcal=Math.round(r.kcal*nq/oq);box.querySelector('[data-k=kcal]').value=r.kcal}}
+    else if(k==='kcal'){r.kcal=Math.max(0,Math.round(numv(e.target)||0));r.ai=false;r.q0=(+r.quantity||0)*(MUL[r.unit]||1);r.k0=r.kcal;r.f0=famOf(r.unit)}
+    else if(k==='quantity'||k==='unit'){if(r.q0==null){r.q0=(+r.quantity||0)*(MUL[r.unit]||1);r.k0=+r.kcal||0;r.f0=famOf(r.unit)}
+      r[k]=k==='unit'?e.target.value:numv(e.target);if(k==='unit')box.querySelector('[data-k=quantity]').parentNode.dataset.u=r.unit;
+      const nq=(+r.quantity||0)*(MUL[r.unit]||1);if(r.q0>0&&nq>0&&famOf(r.unit)===r.f0&&!r.kt){r.kcal=Math.round(r.k0*nq/r.q0);box.querySelector('[data-k=kcal]').value=r.kcal}}
     tot()};
   $('pRows').onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;const r=rows[+b.dataset.x];r.on=!r.on;draw()};
   $('pAdd').onclick=()=>{rows.push({name:'',quantity:100,unit:'g',kcal:0,icon:'farfurie',on:true,ai:false});draw();const ins=$('pRows').querySelectorAll('[data-k=name]');ins[ins.length-1].focus()};

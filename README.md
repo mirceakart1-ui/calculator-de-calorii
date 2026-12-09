@@ -59,4 +59,5 @@ Cheia se salvează doar în browserul telefonului și se trimite direct furnizor
 - `index.html`, `manifest.webmanifest`, `sw.js`, iconițe — versiunea web
 - `claude-artifact/index.html` — versiunea Claude (sursa)
 - `tools/` — `shim.js` (stocare locală + motoare AI), `settings.js` (setări, backup, instalare), `build.py` (generează `index.html` din versiunea Claude: `python3 tools/build.py`)
+- `tools/qa.js` — test automat (68 verificări, Playwright): `QA_ASSETS=<folder cu meal.jpg și rice.jpg> node tools/qa.js`
 - `Daily_Calories.md` — schema datelor (aceeași în ambele versiuni)
