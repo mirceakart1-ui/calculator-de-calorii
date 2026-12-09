@@ -2,20 +2,30 @@
 {
 const $=id=>document.getElementById(id);const D=window.DC;
 const say=m=>{const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(say.t);say.t=setTimeout(()=>t.hidden=true,2600)};
-/* AI engine */
-function fillAI(){const c=D.cfg();$('aiProv').value=c.provider||'';$('aiKey').value=c.key||'';$('aiModel').value=c.model||'';syncAI()}
-function syncAI(){const p=$('aiProv').value,P=D.PROV[p];$('aiBox').hidden=!p;
-  if(P){$('aiModel').placeholder=P.model;$('aiLink').href=P.keyUrl;$('aiLink').textContent=P.keyUrl.replace('https://','');$('aiKeyName').textContent=P.name}
-  const c=D.cfg();$('aiState').textContent=c.provider&&c.key?'Activ: '+D.PROV[c.provider].name+' · '+(c.model||D.PROV[c.provider].model):'Niciun motor AI activ. Estimarea din poză și din descriere este oprită.'}
-$('aiProv').onchange=syncAI;
-$('aiShow').onclick=()=>{const k=$('aiKey');k.type=k.type==='password'?'text':'password';$('aiShow').textContent=k.type==='password'?'Arată':'Ascunde'};
-$('aiSave').onclick=()=>{const p=$('aiProv').value,k=$('aiKey').value.trim();if(p&&!k)return say('Lipește cheia API');
-  D.saveCfg(p?{provider:p,key:k,model:$('aiModel').value.trim()}:{})?say(p?'Motor AI salvat':'Motor AI dezactivat'):say('Nu s-a putut salva');syncAI()};
-$('aiTest').onclick=async()=>{const p=$('aiProv').value,k=$('aiKey').value.trim();if(!p||!k)return say('Alege furnizorul și lipește cheia');
-  const old=D.cfg();D.saveCfg({provider:p,key:k,model:$('aiModel').value.trim()});$('aiTest').disabled=true;$('aiState').textContent='Se testează…';
-  try{const r=D.parseJSON(await D.ask('Răspunde doar cu JSON: {"ok":true}'));$('aiState').textContent=r&&r.ok?'Conexiune reușită. Motorul AI este salvat și activ.':'Răspuns neașteptat, dar cheia funcționează.'}
-  catch(e){D.saveCfg(old);$('aiState').textContent='Test eșuat: '+(e&&e.code==='bad_key'?'cheia nu este acceptată':e&&e.code==='bad_request'?'model sau cerere invalidă ('+(e.message||'')+')':e&&e.message||'eroare')+'. Setările anterioare au rămas.'}
-  finally{$('aiTest').disabled=false}};
+/* AI engines (all three) */
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function cards(){const c=D.cfg();$('aiCards').innerHTML=Object.entries(D.PROV).map(([p,P])=>{const k=c.keys[p]||{};return `<div class="est" data-p="${p}" style="margin-top:12px">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>${esc(P.name)}</b><span class="hint" data-st style="margin:0">${k.key?'conectat':'neconectat'}</span></div>
+  <label>Cheie API</label><div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px"><input class="inp" data-k type="password" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(k.key||'')}" aria-label="Cheie API ${esc(P.name)}"><button class="sb" data-show>Arată</button></div>
+  <p class="hint">Cheia de la <a href="${P.keyUrl}" target="_blank" rel="noopener" style="color:var(--acc)">${P.keyUrl.replace('https://','')}</a></p>
+  <label>Model (opțional)</label><input class="inp" data-m autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${esc(P.model)}" value="${esc(k.model||'')}" aria-label="Model ${esc(P.name)}">
+  <div class="row2" style="margin-top:10px"><button class="btn s" data-test>Testează</button><button class="btn s" data-clear>Deconectează</button></div></div>`}).join('');
+  $('aiFb').checked=c.fallback!==false;actives(c.active);state()}
+function read(){const c=D.cfg();const keys={};document.querySelectorAll('#aiCards [data-p]').forEach(el=>{const key=el.querySelector('[data-k]').value.trim(),model=el.querySelector('[data-m]').value.trim();if(key)keys[el.dataset.p]={key,model}});
+  return{active:$('aiActive').value||c.active,fallback:$('aiFb').checked,keys}}
+function actives(sel){const keys=[...document.querySelectorAll('#aiCards [data-p]')].filter(el=>el.querySelector('[data-k]').value.trim()).map(el=>el.dataset.p);
+  $('aiActive').innerHTML=keys.length?keys.map(p=>`<option value="${p}"${p===sel?' selected':''}>${esc(D.PROV[p].name)}</option>`).join(''):'<option value="">— conectează un motor mai sus —</option>'}
+function state(){const c=D.cfg(),o=D.order(c);$('aiState').textContent=o.length?'Activ: '+o.map((p,i)=>(i?'apoi ':'')+D.PROV[p].name).join(', '):'Niciun motor AI conectat. Estimarea din poză și din descriere este oprită.'}
+$('aiCards').addEventListener('input',e=>{if(e.target.matches('[data-k]')){actives($('aiActive').value);const st=e.target.closest('[data-p]').querySelector('[data-st]');st.style.color='';st.textContent=e.target.value.trim()?'conectat (netestat)':'neconectat'}});
+$('aiCards').addEventListener('click',async e=>{const card=e.target.closest('[data-p]');if(!card)return;const p=card.dataset.p,inp=card.querySelector('[data-k]'),stEl=card.querySelector('[data-st]');
+  if(e.target.closest('[data-show]')){inp.type=inp.type==='password'?'text':'password';e.target.textContent=inp.type==='password'?'Arată':'Ascunde'}
+  if(e.target.closest('[data-clear]')){inp.value='';card.querySelector('[data-m]').value='';const c=read();D.saveCfg(c);actives(c.active);state();stEl.textContent='neconectat';say(D.PROV[p].name+' deconectat')}
+  if(e.target.closest('[data-test]')){const key=inp.value.trim();if(!key)return say('Lipește cheia API');const b=e.target.closest('[data-test]');b.disabled=true;stEl.textContent='se testează…';
+    const old=D.cfg();const c=read();c.keys[p]={key,model:card.querySelector('[data-m]').value.trim()};D.saveCfg(c);
+    try{await D.ask('Răspunde doar cu JSON: {"ok":true}',{only:p});stEl.textContent='funcționează';stEl.style.color='var(--ok)';actives($('aiActive').value||p);D.saveCfg(read());state()}
+    catch(err){D.saveCfg(old);stEl.textContent='eroare: '+(err&&err.code==='bad_key'?'cheie respinsă':err&&err.code==='bad_request'?'model invalid':err&&err.code==='network'?'fără conexiune':err&&err.code==='rate_limited'?'limită/credit epuizat':'nu răspunde');stEl.style.color='var(--bad)'}
+    finally{b.disabled=false}}});
+$('aiSave').onclick=()=>{const c=read();if(c.active&&!c.keys[c.active])c.active=Object.keys(c.keys)[0]||'';D.saveCfg(c)?say(Object.keys(c.keys).length?'Motoare salvate':'Toate motoarele deconectate'):say('Nu s-a putut salva');actives(c.active);state()};
 /* backup */
 const toDataURL=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(b)});
 async function info(){await D.ready;const m=D.mem();const days=[...m.keys()].filter(k=>k.startsWith('days/'));let items=0;days.forEach(k=>items+=((m.get(k)||{}).items||[]).length);
@@ -42,8 +52,8 @@ $('bkFile').onchange=async e=>{const f=e.target.files&&e.target.files[0];if(!f)r
   let np=0;for(const[id,u]of Object.entries(j.photos||{})){if(!/^[A-Za-z0-9_-]{8,64}$/.test(id)||typeof u!=='string'||!u.startsWith('data:image/'))continue;
     try{const b=await (await fetch(u)).blob();await D.assets.put(id,b);np++}catch(err){}}
   say(`Importat: ${n} înregistrări noi în ${nd} zile, ${np} poze`);info()};
-document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b&&b.dataset.v==='set'){fillAI();info()}});
-fillAI();
+document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b&&b.dataset.v==='set'){cards();info()}});
+cards();
 /* PWA */
 if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 let bip=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();bip=e;$('instBtn').hidden=false});

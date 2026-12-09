@@ -43,16 +43,25 @@ const PROV={
   anthropic:{name:'Claude (Anthropic)',model:'claude-haiku-5-5',keyUrl:'https://console.anthropic.com/settings/keys'},
   openai:{name:'ChatGPT (OpenAI)',model:'gpt-6-luna',keyUrl:'https://platform.openai.com/api-keys'},
   gemini:{name:'Gemini (Google)',model:'gemini-3.6-flash',keyUrl:'https://aistudio.google.com/apikey'}};
-function cfg(){try{return JSON.parse(localStorage.getItem('dc-ai')||'{}')}catch(e){return{}}}
+function cfg(){let c={};try{c=JSON.parse(localStorage.getItem('dc-ai')||'{}')||{}}catch(e){}
+  if(c.provider&&!c.keys){c={active:c.provider,fallback:true,keys:{[c.provider]:{key:c.key||'',model:c.model||''}}}}
+  c.keys=c.keys&&typeof c.keys==='object'?c.keys:{};if(!('fallback' in c))c.fallback=true;return c}
+const hasKey=(c,p)=>!!(c.keys[p]&&c.keys[p].key);
+function order(c){const all=Object.keys(PROV).filter(p=>hasKey(c,p));const first=hasKey(c,c.active)?c.active:all[0];if(!first)return[];return c.fallback?[first,...all.filter(p=>p!==first)]:[first]}
 function saveCfg(c){try{localStorage.setItem('dc-ai',JSON.stringify(c));return true}catch(e){return false}}
 const b64=blob=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(blob)});
 function parseJSON(t){t=String(t||'').trim();try{return JSON.parse(t)}catch(e){}
   const f=t.match(/```(?:json)?\s*([\s\S]*?)```/);if(f){try{return JSON.parse(f[1])}catch(e){}}
   const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a>=0&&b>a){try{return JSON.parse(t.slice(a,b+1))}catch(e){}}
   throw{code:'invalid_json',message:'Răspuns invalid',text:t}}
-async function ask(prompt,{signal,images}={}){
-  const c=cfg();if(!c.provider||!c.key)throw{code:'no_key',message:'Niciun motor AI configurat'};
-  const model=(c.model||PROV[c.provider].model).trim();
+let last=null;
+async function ask(prompt,o={}){const c=cfg();const ord=o.only?[o.only]:order(c);if(!ord.length)throw{code:'no_key',message:'Niciun motor AI configurat'};
+  let err=null;for(const p of ord){const k=c.keys[p]||{};if(!k.key&&!o.only){continue}
+    try{const t=await askOne(p,k.key||'',(k.model||PROV[p].model).trim(),prompt,o);last=p;return t}
+    catch(e){if(e&&e.code==='cancelled')throw e;err=e;if(e)e.provider=PROV[p].name}}
+  throw err||{code:'no_key',message:'Niciun motor AI configurat'}}
+async function askOne(provider,key,model,prompt,{signal,images}={}){
+  const c={provider,key};
   const imgs=[];for(const b of [].concat(images||[]))imgs.push({mt:b.type||'image/jpeg',data:await b64(b)});
   let r,j;
   try{
@@ -76,8 +85,8 @@ async function ask(prompt,{signal,images}={}){
   if(r.status===404||r.status===400)throw{code:'bad_request',message:msg};
   throw{code:'upstream_error',message:msg}}
 const sample=async(p,o)=>({text:await ask(p,o),truncated:false});
-sample.json=async(p,o)=>parseJSON(await ask(p,o));
+sample.json=async(p,o)=>{const r=parseJSON(await ask(p,o));if(r&&typeof r==='object'&&!Array.isArray(r)&&last){const n=String(r.note||'').replace(/[.\s]+$/,'');r.note=(n?n+' ':'')+'(motor: '+PROV[last].name+')'}return r};
 sample.limits=async()=>({maxPromptBytes:262144,images:{maxCount:4,maxInputBytes:20e6,mediaTypes:['image/jpeg','image/png','image/webp']}});
-window.DC={db,assets,ready,idbOk:()=>idbOk,cfg,saveCfg,PROV,ask,parseJSON,mem:()=>mem,putDoc};
+window.DC={db,assets,ready,idbOk:()=>idbOk,cfg,saveCfg,PROV,ask,order,lastProvider:()=>last,parseJSON,mem:()=>mem,putDoc};
 window.claude={use:async n=>{await ready;return n==='db'?db:n==='assets'?assets:n==='sample'?sample:null}};
 })();

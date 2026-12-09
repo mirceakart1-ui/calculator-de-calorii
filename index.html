@@ -196,18 +196,13 @@ textarea.inp{padding:12px 14px;min-height:76px;resize:vertical}
     <input class="inp num" id="target" type="number" inputmode="numeric" min="0" step="10" placeholder="Fără țintă">
     <p class="hint">Lasă gol pentru a dezactiva ținta. Indicatorul de progres apare doar când ținta e setată.</p>
     <div class="row2" style="margin-top:12px"><button class="btn" id="saveTarget">Salvează</button><button class="btn s" id="clearTarget">Elimină ținta</button></div>
-    <h2>Motor AI</h2>
-    <p class="hint">Pentru estimarea caloriilor din poză sau din descriere, alege un furnizor și lipește cheia ta API. Cheia rămâne doar pe acest telefon și se trimite doar furnizorului ales.</p>
-    <label for="aiProv">Furnizor</label>
-    <select class="inp" id="aiProv"><option value="">Fără AI</option><option value="anthropic">Claude (Anthropic)</option><option value="openai">ChatGPT (OpenAI)</option><option value="gemini">Gemini (Google)</option></select>
-    <div id="aiBox" hidden>
-      <label for="aiKey">Cheie API <span id="aiKeyName" class="hint"></span></label>
-      <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px"><input class="inp" id="aiKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="sb" id="aiShow">Arată</button></div>
-      <p class="hint">Obții cheia de la <a id="aiLink" target="_blank" rel="noopener" style="color:var(--acc)"></a></p>
-      <label for="aiModel">Model (opțional)</label>
-      <input class="inp" id="aiModel" autocomplete="off" autocapitalize="off" spellcheck="false">
-    </div>
-    <div class="row2" style="margin-top:12px"><button class="btn" id="aiSave">Salvează</button><button class="btn s" id="aiTest">Testează</button></div>
+    <h2>Motoare AI</h2>
+    <p class="hint">Pentru estimarea din poză sau descriere poți conecta unul, două sau toate trei motoarele. Cheile rămân doar pe acest telefon și fiecare se trimite doar furnizorului ei.</p>
+    <div id="aiCards"></div>
+    <label for="aiActive">Motor principal</label>
+    <select class="inp" id="aiActive"></select>
+    <label class="chk"><input type="checkbox" id="aiFb"> Dacă motorul principal nu răspunde, încearcă automat celelalte</label>
+    <button class="btn" id="aiSave" style="margin-top:12px">Salvează motoarele</button>
     <p class="hint" id="aiState" aria-live="polite"></p>
     <h2>Copie de siguranță</h2>
     <p class="hint">Datele stau doar pe acest telefon, în browser. Fă periodic o copie și păstreaz-o (de ex. în Google Drive). Dacă ștergi datele browserului sau schimbi telefonul, le recuperezi cu Importă.</p>
@@ -283,16 +278,25 @@ const PROV={
   anthropic:{name:'Claude (Anthropic)',model:'claude-haiku-5-5',keyUrl:'https://console.anthropic.com/settings/keys'},
   openai:{name:'ChatGPT (OpenAI)',model:'gpt-6-luna',keyUrl:'https://platform.openai.com/api-keys'},
   gemini:{name:'Gemini (Google)',model:'gemini-3.6-flash',keyUrl:'https://aistudio.google.com/apikey'}};
-function cfg(){try{return JSON.parse(localStorage.getItem('dc-ai')||'{}')}catch(e){return{}}}
+function cfg(){let c={};try{c=JSON.parse(localStorage.getItem('dc-ai')||'{}')||{}}catch(e){}
+  if(c.provider&&!c.keys){c={active:c.provider,fallback:true,keys:{[c.provider]:{key:c.key||'',model:c.model||''}}}}
+  c.keys=c.keys&&typeof c.keys==='object'?c.keys:{};if(!('fallback' in c))c.fallback=true;return c}
+const hasKey=(c,p)=>!!(c.keys[p]&&c.keys[p].key);
+function order(c){const all=Object.keys(PROV).filter(p=>hasKey(c,p));const first=hasKey(c,c.active)?c.active:all[0];if(!first)return[];return c.fallback?[first,...all.filter(p=>p!==first)]:[first]}
 function saveCfg(c){try{localStorage.setItem('dc-ai',JSON.stringify(c));return true}catch(e){return false}}
 const b64=blob=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(blob)});
 function parseJSON(t){t=String(t||'').trim();try{return JSON.parse(t)}catch(e){}
   const f=t.match(/```(?:json)?\s*([\s\S]*?)```/);if(f){try{return JSON.parse(f[1])}catch(e){}}
   const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a>=0&&b>a){try{return JSON.parse(t.slice(a,b+1))}catch(e){}}
   throw{code:'invalid_json',message:'Răspuns invalid',text:t}}
-async function ask(prompt,{signal,images}={}){
-  const c=cfg();if(!c.provider||!c.key)throw{code:'no_key',message:'Niciun motor AI configurat'};
-  const model=(c.model||PROV[c.provider].model).trim();
+let last=null;
+async function ask(prompt,o={}){const c=cfg();const ord=o.only?[o.only]:order(c);if(!ord.length)throw{code:'no_key',message:'Niciun motor AI configurat'};
+  let err=null;for(const p of ord){const k=c.keys[p]||{};if(!k.key&&!o.only){continue}
+    try{const t=await askOne(p,k.key||'',(k.model||PROV[p].model).trim(),prompt,o);last=p;return t}
+    catch(e){if(e&&e.code==='cancelled')throw e;err=e;if(e)e.provider=PROV[p].name}}
+  throw err||{code:'no_key',message:'Niciun motor AI configurat'}}
+async function askOne(provider,key,model,prompt,{signal,images}={}){
+  const c={provider,key};
   const imgs=[];for(const b of [].concat(images||[]))imgs.push({mt:b.type||'image/jpeg',data:await b64(b)});
   let r,j;
   try{
@@ -316,9 +320,9 @@ async function ask(prompt,{signal,images}={}){
   if(r.status===404||r.status===400)throw{code:'bad_request',message:msg};
   throw{code:'upstream_error',message:msg}}
 const sample=async(p,o)=>({text:await ask(p,o),truncated:false});
-sample.json=async(p,o)=>parseJSON(await ask(p,o));
+sample.json=async(p,o)=>{const r=parseJSON(await ask(p,o));if(r&&typeof r==='object'&&!Array.isArray(r)&&last){const n=String(r.note||'').replace(/[.\s]+$/,'');r.note=(n?n+' ':'')+'(motor: '+PROV[last].name+')'}return r};
 sample.limits=async()=>({maxPromptBytes:262144,images:{maxCount:4,maxInputBytes:20e6,mediaTypes:['image/jpeg','image/png','image/webp']}});
-window.DC={db,assets,ready,idbOk:()=>idbOk,cfg,saveCfg,PROV,ask,parseJSON,mem:()=>mem,putDoc};
+window.DC={db,assets,ready,idbOk:()=>idbOk,cfg,saveCfg,PROV,ask,order,lastProvider:()=>last,parseJSON,mem:()=>mem,putDoc};
 window.claude={use:async n=>{await ready;return n==='db'?db:n==='assets'?assets:n==='sample'?sample:null}};
 })();
 
@@ -757,20 +761,30 @@ const timer=setTimeout(()=>{if(!loaded){$('sync').textContent='Fără conexiune'
 {
 const $=id=>document.getElementById(id);const D=window.DC;
 const say=m=>{const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(say.t);say.t=setTimeout(()=>t.hidden=true,2600)};
-/* AI engine */
-function fillAI(){const c=D.cfg();$('aiProv').value=c.provider||'';$('aiKey').value=c.key||'';$('aiModel').value=c.model||'';syncAI()}
-function syncAI(){const p=$('aiProv').value,P=D.PROV[p];$('aiBox').hidden=!p;
-  if(P){$('aiModel').placeholder=P.model;$('aiLink').href=P.keyUrl;$('aiLink').textContent=P.keyUrl.replace('https://','');$('aiKeyName').textContent=P.name}
-  const c=D.cfg();$('aiState').textContent=c.provider&&c.key?'Activ: '+D.PROV[c.provider].name+' · '+(c.model||D.PROV[c.provider].model):'Niciun motor AI activ. Estimarea din poză și din descriere este oprită.'}
-$('aiProv').onchange=syncAI;
-$('aiShow').onclick=()=>{const k=$('aiKey');k.type=k.type==='password'?'text':'password';$('aiShow').textContent=k.type==='password'?'Arată':'Ascunde'};
-$('aiSave').onclick=()=>{const p=$('aiProv').value,k=$('aiKey').value.trim();if(p&&!k)return say('Lipește cheia API');
-  D.saveCfg(p?{provider:p,key:k,model:$('aiModel').value.trim()}:{})?say(p?'Motor AI salvat':'Motor AI dezactivat'):say('Nu s-a putut salva');syncAI()};
-$('aiTest').onclick=async()=>{const p=$('aiProv').value,k=$('aiKey').value.trim();if(!p||!k)return say('Alege furnizorul și lipește cheia');
-  const old=D.cfg();D.saveCfg({provider:p,key:k,model:$('aiModel').value.trim()});$('aiTest').disabled=true;$('aiState').textContent='Se testează…';
-  try{const r=D.parseJSON(await D.ask('Răspunde doar cu JSON: {"ok":true}'));$('aiState').textContent=r&&r.ok?'Conexiune reușită. Motorul AI este salvat și activ.':'Răspuns neașteptat, dar cheia funcționează.'}
-  catch(e){D.saveCfg(old);$('aiState').textContent='Test eșuat: '+(e&&e.code==='bad_key'?'cheia nu este acceptată':e&&e.code==='bad_request'?'model sau cerere invalidă ('+(e.message||'')+')':e&&e.message||'eroare')+'. Setările anterioare au rămas.'}
-  finally{$('aiTest').disabled=false}};
+/* AI engines (all three) */
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function cards(){const c=D.cfg();$('aiCards').innerHTML=Object.entries(D.PROV).map(([p,P])=>{const k=c.keys[p]||{};return `<div class="est" data-p="${p}" style="margin-top:12px">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>${esc(P.name)}</b><span class="hint" data-st style="margin:0">${k.key?'conectat':'neconectat'}</span></div>
+  <label>Cheie API</label><div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px"><input class="inp" data-k type="password" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(k.key||'')}" aria-label="Cheie API ${esc(P.name)}"><button class="sb" data-show>Arată</button></div>
+  <p class="hint">Cheia de la <a href="${P.keyUrl}" target="_blank" rel="noopener" style="color:var(--acc)">${P.keyUrl.replace('https://','')}</a></p>
+  <label>Model (opțional)</label><input class="inp" data-m autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${esc(P.model)}" value="${esc(k.model||'')}" aria-label="Model ${esc(P.name)}">
+  <div class="row2" style="margin-top:10px"><button class="btn s" data-test>Testează</button><button class="btn s" data-clear>Deconectează</button></div></div>`}).join('');
+  $('aiFb').checked=c.fallback!==false;actives(c.active);state()}
+function read(){const c=D.cfg();const keys={};document.querySelectorAll('#aiCards [data-p]').forEach(el=>{const key=el.querySelector('[data-k]').value.trim(),model=el.querySelector('[data-m]').value.trim();if(key)keys[el.dataset.p]={key,model}});
+  return{active:$('aiActive').value||c.active,fallback:$('aiFb').checked,keys}}
+function actives(sel){const keys=[...document.querySelectorAll('#aiCards [data-p]')].filter(el=>el.querySelector('[data-k]').value.trim()).map(el=>el.dataset.p);
+  $('aiActive').innerHTML=keys.length?keys.map(p=>`<option value="${p}"${p===sel?' selected':''}>${esc(D.PROV[p].name)}</option>`).join(''):'<option value="">— conectează un motor mai sus —</option>'}
+function state(){const c=D.cfg(),o=D.order(c);$('aiState').textContent=o.length?'Activ: '+o.map((p,i)=>(i?'apoi ':'')+D.PROV[p].name).join(', '):'Niciun motor AI conectat. Estimarea din poză și din descriere este oprită.'}
+$('aiCards').addEventListener('input',e=>{if(e.target.matches('[data-k]')){actives($('aiActive').value);const st=e.target.closest('[data-p]').querySelector('[data-st]');st.style.color='';st.textContent=e.target.value.trim()?'conectat (netestat)':'neconectat'}});
+$('aiCards').addEventListener('click',async e=>{const card=e.target.closest('[data-p]');if(!card)return;const p=card.dataset.p,inp=card.querySelector('[data-k]'),stEl=card.querySelector('[data-st]');
+  if(e.target.closest('[data-show]')){inp.type=inp.type==='password'?'text':'password';e.target.textContent=inp.type==='password'?'Arată':'Ascunde'}
+  if(e.target.closest('[data-clear]')){inp.value='';card.querySelector('[data-m]').value='';const c=read();D.saveCfg(c);actives(c.active);state();stEl.textContent='neconectat';say(D.PROV[p].name+' deconectat')}
+  if(e.target.closest('[data-test]')){const key=inp.value.trim();if(!key)return say('Lipește cheia API');const b=e.target.closest('[data-test]');b.disabled=true;stEl.textContent='se testează…';
+    const old=D.cfg();const c=read();c.keys[p]={key,model:card.querySelector('[data-m]').value.trim()};D.saveCfg(c);
+    try{await D.ask('Răspunde doar cu JSON: {"ok":true}',{only:p});stEl.textContent='funcționează';stEl.style.color='var(--ok)';actives($('aiActive').value||p);D.saveCfg(read());state()}
+    catch(err){D.saveCfg(old);stEl.textContent='eroare: '+(err&&err.code==='bad_key'?'cheie respinsă':err&&err.code==='bad_request'?'model invalid':err&&err.code==='network'?'fără conexiune':err&&err.code==='rate_limited'?'limită/credit epuizat':'nu răspunde');stEl.style.color='var(--bad)'}
+    finally{b.disabled=false}}});
+$('aiSave').onclick=()=>{const c=read();if(c.active&&!c.keys[c.active])c.active=Object.keys(c.keys)[0]||'';D.saveCfg(c)?say(Object.keys(c.keys).length?'Motoare salvate':'Toate motoarele deconectate'):say('Nu s-a putut salva');actives(c.active);state()};
 /* backup */
 const toDataURL=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(b)});
 async function info(){await D.ready;const m=D.mem();const days=[...m.keys()].filter(k=>k.startsWith('days/'));let items=0;days.forEach(k=>items+=((m.get(k)||{}).items||[]).length);
@@ -797,8 +811,8 @@ $('bkFile').onchange=async e=>{const f=e.target.files&&e.target.files[0];if(!f)r
   let np=0;for(const[id,u]of Object.entries(j.photos||{})){if(!/^[A-Za-z0-9_-]{8,64}$/.test(id)||typeof u!=='string'||!u.startsWith('data:image/'))continue;
     try{const b=await (await fetch(u)).blob();await D.assets.put(id,b);np++}catch(err){}}
   say(`Importat: ${n} înregistrări noi în ${nd} zile, ${np} poze`);info()};
-document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b&&b.dataset.v==='set'){fillAI();info()}});
-fillAI();
+document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b&&b.dataset.v==='set'){cards();info()}});
+cards();
 /* PWA */
 if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 let bip=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();bip=e;$('instBtn').hidden=false});

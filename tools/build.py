@@ -25,18 +25,13 @@ rep('`<img src="/_blob/${it.photo}" alt="Poza mesei">`', '`<img data-pid="${it.p
 # settings section
 rep('''    <h2>Despre date</h2>
     <p class="hint">Datele se salvează în baza de date a aplicației (colecțiile <b>days</b> și <b>settings</b>), cu datele calendaristice în fusul orar Europe/Bucharest. Pozele se păstrează ca fișiere ale aplicației. Estimările din poză sau descriere sunt aproximative și pot fi corectate înainte de salvare.</p>''',
-'''    <h2>Motor AI</h2>
-    <p class="hint">Pentru estimarea caloriilor din poză sau din descriere, alege un furnizor și lipește cheia ta API. Cheia rămâne doar pe acest telefon și se trimite doar furnizorului ales.</p>
-    <label for="aiProv">Furnizor</label>
-    <select class="inp" id="aiProv"><option value="">Fără AI</option><option value="anthropic">Claude (Anthropic)</option><option value="openai">ChatGPT (OpenAI)</option><option value="gemini">Gemini (Google)</option></select>
-    <div id="aiBox" hidden>
-      <label for="aiKey">Cheie API <span id="aiKeyName" class="hint"></span></label>
-      <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px"><input class="inp" id="aiKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="sb" id="aiShow">Arată</button></div>
-      <p class="hint">Obții cheia de la <a id="aiLink" target="_blank" rel="noopener" style="color:var(--acc)"></a></p>
-      <label for="aiModel">Model (opțional)</label>
-      <input class="inp" id="aiModel" autocomplete="off" autocapitalize="off" spellcheck="false">
-    </div>
-    <div class="row2" style="margin-top:12px"><button class="btn" id="aiSave">Salvează</button><button class="btn s" id="aiTest">Testează</button></div>
+'''    <h2>Motoare AI</h2>
+    <p class="hint">Pentru estimarea din poză sau descriere poți conecta unul, două sau toate trei motoarele. Cheile rămân doar pe acest telefon și fiecare se trimite doar furnizorului ei.</p>
+    <div id="aiCards"></div>
+    <label for="aiActive">Motor principal</label>
+    <select class="inp" id="aiActive"></select>
+    <label class="chk"><input type="checkbox" id="aiFb"> Dacă motorul principal nu răspunde, încearcă automat celelalte</label>
+    <button class="btn" id="aiSave" style="margin-top:12px">Salvează motoarele</button>
     <p class="hint" id="aiState" aria-live="polite"></p>
     <h2>Copie de siguranță</h2>
     <p class="hint">Datele stau doar pe acest telefon, în browser. Fă periodic o copie și păstreaz-o (de ex. în Google Drive). Dacă ștergi datele browserului sau schimbi telefonul, le recuperezi cu Importă.</p>
@@ -63,7 +58,7 @@ rep('<meta name="claude:search" content="', '<meta name="description" content="C
 # inject shim before main script, settings after
 rep('<script>\n{\nconst TZ', '<script>\n' + shim + '\n</script>\n<script>\n{\nconst TZ')
 src = src.replace('}\n</script>\n</body>', '}\n</script>\n<script>\n' + sett + '\n</script>\n</body>')
-assert 'window.DC' in src and 'aiProv' in src and "$('bkExp')" in src
+assert 'window.DC' in src and 'aiCards' in src and "$('bkExp')" in src
 out = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else root)
 out.mkdir(parents=True, exist_ok=True)
 (out / 'index.html').write_text(src)
