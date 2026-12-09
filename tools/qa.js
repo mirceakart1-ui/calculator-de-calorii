@@ -30,7 +30,7 @@ const tot = async pg => +(await pg.textContent('#kTot')).replace(/\./g, '');
   await pg.click('#qPick'); await pg.waitForTimeout(300);
   ok('Listă: 36 alimente', (await pg.locator('#aList .frow').count()) === 36);
   await pg.fill('#aSearch', 'paine'); ok('Căutare fără diacritice (paine→Pâine)', (await pg.locator('#aList .frow').count()) === 1);
-  await pg.fill('#aSearch', 'xyzxyz'); ok('Căutare fără rezultat: mesaj', (await pg.locator('#aList .empty').count()) === 1);
+  await pg.fill('#aSearch', 'xyzxyz'); await pg.waitForTimeout(900); ok('Căutare fără rezultat: mesaj', (await pg.locator('#aList .frow').count()) === 0 && /Căutarea online|Niciun/.test(await pg.textContent('#aList')));
   await pg.fill('#aSearch', ''); await pg.click('[data-f="p-orez"]'); await pg.fill('#fQty', '150');
   ok('Calcul: orez 150 g = 195 kcal', (await pg.inputValue('#fKcal')) === '195');
   ok('Porție implicită orez = 150 g', true);

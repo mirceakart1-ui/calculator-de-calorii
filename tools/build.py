@@ -47,11 +47,8 @@ rep('''    <h2>Despre date</h2>
     <h2>Instalare pe telefon</h2>
     <button class="btn s" id="instBtn" hidden>Instalează aplicația</button>
     <p class="hint"><b>Android (Chrome):</b> meniul ⋮ → „Instalează aplicația” sau „Adaugă pe ecranul de pornire”.<br><b>iPhone (Safari):</b> butonul Partajare → „Adaugă pe ecranul principal”.<br>După instalare, aplicația pornește și fără internet. Datele calendaristice folosesc fusul orar Europe/Bucharest.</p>''')
-rep('<div class="ver" id="ver">v2.14</div>', '<div class="ver" id="ver">v2.14 web</div>')
-rep("const foodPic=f=>svgI(f.icon||guessIcon(f.name))+(assetOk(f.photo)?phImg(f.photo):'');",
-    "const foodPic=f=>svgI(f.icon||guessIcon(f.name))+(assetOk(f.photo)?phImg(f.photo):(window.DC&&DC.WK[f.id]&&DC.wkOn()?`<img data-wk=\"${f.id}\" alt=\"\">`:''));")
-rep("function picHTML(i){return svgI(i.icon||guessIcon(i.name))+(assetOk(i.photo)?phImg(i.photo):'')}",
-    "function picHTML(i){return svgI(i.icon||guessIcon(i.name))+(assetOk(i.photo)?phImg(i.photo):(i.fid&&window.DC&&DC.WK[i.fid]&&DC.wkOn()?(()=>{const f=foods().find(x=>x.id===i.fid);return f&&assetOk(f.photo)?phImg(f.photo):`<img data-wk=\"${i.fid}\" alt=\"\">`})():''))}")
+rep('<div class="ver" id="ver">v3.0</div>', '<div class="ver" id="ver">v3.0 web</div>')
+src=src.replace("(assetOk(f.photo)?phImg(f.photo):(typeof f.imgUrl==='string'", "(assetOk(f.photo)?phImg(f.photo):(window.DC&&DC.WK[f.id]&&DC.wkOn()?`<img data-wk=\"${f.id}\" alt=\"\">`:(typeof f.imgUrl==='string'",1).replace("onerror=\"this.remove()\">`:''));","onerror=\"this.remove()\">`:'')));",1)
 # status texts
 rep("$('sync').textContent='Sincronizat'", "$('sync').textContent='Salvat pe telefon'")
 rep("'Datele nu pot fi încărcate încă. Verifică conexiunea și că ești autentificat în Claude.'", "'Datele locale nu pot fi încărcate. Reîncarcă pagina.'")

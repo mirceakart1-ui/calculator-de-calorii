@@ -118,6 +118,19 @@ textarea.inp{padding:12px 14px;min-height:76px;resize:vertical}
 .photo img{width:100%;height:100%;object-fit:cover}
 .photo[hidden]{display:none}
 .seg[hidden]{display:none}
+.seg.seg3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.quick:has(#qScan:not([hidden])){grid-template-columns:repeat(4,minmax(0,1fr))}.quick .qb[hidden]{display:none}
+.cards2{margin:12px 0 4px;align-items:stretch}.card{background:var(--card);border-radius:18px;padding:12px}
+.ch{display:flex;justify-content:space-between;align-items:baseline;gap:6px}.ch b{font-size:16px}.ch span{font-size:13px;color:var(--mut);font-weight:600}
+.glasses{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:8px}.gl{height:40px;color:#4f8fd6;display:grid;place-items:center;border-radius:8px}
+.gl svg{width:24px;height:24px}.gl .wf{fill:transparent}.gl.on .wf{fill:#4f8fd6}
+.big3{font-size:22px;font-weight:800;margin-top:6px}.pbar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:6px}.pbar i{display:block;height:100%;background:var(--acc);border-radius:4px}
+.pcard{background:var(--card);border-radius:16px;padding:12px;margin-top:10px}.pday{margin-top:10px}.pday>summary{min-height:44px;display:flex;justify-content:space-between;align-items:center;cursor:pointer;gap:8px}
+.mic svg{display:block}.mic.rec{background:var(--acc);color:#fff;animation:pulse 1s infinite}@keyframes pulse{50%{opacity:.6}}
+.fav[aria-pressed=true]{color:#f5b301}.fav{font-size:22px}
+.scanbox{position:absolute;inset:28% 12%;border:3px solid rgba(255,255,255,.9);border-radius:14px;box-shadow:0 0 0 999px rgba(0,0,0,.25)}
+#wFig{min-height:200px;position:relative;margin-top:10px}#wFig svg{position:absolute;inset:0;width:100%;height:100%;color:var(--ink)}
+.tabs div{grid-template-columns:repeat(5,minmax(0,1fr))!important}
 .macros{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:2px 0 6px}.macros[hidden]{display:none}
 .mp{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:20px;background:var(--card);font-size:14px;font-weight:700}
 .mb{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;color:#fff;font-size:12px;font-weight:800}
@@ -177,7 +190,7 @@ main{position:relative}
 </head>
 <body>
 <main>
-  <div class="ver" id="ver">v2.14 web</div>
+  <div class="ver" id="ver">v3.0 web</div>
   <div class="top"><h1>Daily Calories</h1><span class="status" id="sync">Se încarcă…</span></div>
   <div class="banner" id="banner" hidden></div>
 
@@ -198,8 +211,11 @@ main{position:relative}
     <div class="quick">
       <button class="qb" id="qCam"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Poză</button>
       <button class="qb" id="qPick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>Alimente</button>
+      <button class="qb" id="qScan" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7V4h3M17 4h3v3M20 17v3h-3M7 20H4v-3M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>Cod bare</button>
       <button class="qb" id="qTxt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h11M4 18h7"/><path d="M17 15l2 2 3-4"/></svg>Descrie</button>
     </div>
+    <div class="row2 cards2"><div class="card" id="waterCard"></div><div class="card" id="fastCard"></div></div>
+    <div class="banner" id="remind" hidden></div>
     <div id="meals"></div>
     <div class="tot"><span>Total zi</span><span class="num" id="kTot2">0 kcal</span></div>
   </section>
@@ -212,8 +228,28 @@ main{position:relative}
     <p class="hint">Atinge o bară pentru a deschide ziua respectivă.</p>
     <h2>Evoluție lunară</h2>
     <ul class="list" id="months"></ul>
+    <h2>Greutate</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px"><span class="suf" data-u="kg"><input class="inp num" id="wIn" type="number" inputmode="decimal" step="0.1" min="25" max="350" aria-label="Greutate în kg"></span><button class="btn" id="wAdd" style="width:auto">Salvează</button></div>
+    <div id="wFig"><svg id="wSvg" role="img" aria-label="Evoluția greutății"></svg></div><p class="hint" id="wInfo"></p>
+    <h2>Obiceiuri (ultimele 30 de zile)</h2>
+    <ul class="list" id="habits"></ul>
     <h2>Zile înregistrate</h2>
     <ul class="list" id="dayList"></ul>
+  </section>
+
+  <section class="view" id="v-plan" hidden>
+    <h2 style="margin-top:8px">Plan de mese</h2>
+    <p class="hint">Plan generat de motorul AI pentru ținta ta de calorii. Fiecare masă se poate adăuga în jurnal dintr-o atingere.</p>
+    <label>Pentru câte zile</label>
+    <div class="seg seg3" id="plDays"><button data-n="1" aria-pressed="true">1 zi</button><button data-n="3" aria-pressed="false">3 zile</button><button data-n="7" aria-pressed="false">7 zile</button></div>
+    <label for="plPref">Preferințe (opțional)</label>
+    <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start"><textarea class="inp" id="plPref" placeholder="ex: fără porc, mult pui, mic dejun rapid, buget mic"></textarea><span id="plMicBox"></span></div>
+    <button class="btn" id="plGen" style="margin-top:10px">Generează planul</button>
+    <div id="plState"></div><div id="plOut"></div>
+    <h2>Rețetă din ce ai în casă</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start"><textarea class="inp" id="rcIn" placeholder="ex: 2 ouă, cartofi, brânză, roșii"></textarea><span id="rcMicBox"></span></div>
+    <button class="btn s" id="rcGen" style="margin-top:10px">Propune o rețetă</button>
+    <div id="rcOut"></div>
   </section>
 
   <section class="view" id="v-foods" hidden>
@@ -242,6 +278,19 @@ main{position:relative}
       <button class="btn" id="tUse" style="margin-top:10px" disabled>Folosește ca țintă</button>
       <p class="hint">Formula Mifflin-St Jeor × nivel de activitate. Este o estimare pentru adulți sănătoși, nu un sfat medical; pentru sarcină, alăptare, boli sau sport de performanță întreabă un medic sau un nutriționist.</p>
     </details>
+    <h2>Apă</h2>
+    <label for="wTarget">Țintă apă pe zi</label>
+    <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px"><span class="suf" data-u="ml"><input class="inp num" id="wTarget" type="number" inputmode="numeric" min="500" max="6000" step="250"></span><button class="btn s" id="wTargetSave" style="width:auto">Salvează</button></div>
+    <h2>Mementouri</h2>
+    <div id="rmBox">
+      <label class="chk"><input type="checkbox" id="rmOn"> Amintește-mi de mese</label>
+      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px"><div><label for="rmB">Mic dejun</label><input class="inp num" type="time" id="rmB"></div><div><label for="rmL">Prânz</label><input class="inp num" type="time" id="rmL"></div><div><label for="rmD">Cină</label><input class="inp num" type="time" id="rmD"></div></div>
+      <label class="chk"><input type="checkbox" id="rmW"> Amintește-mi să beau apă (la 2 ore, 9–21)</label>
+    </div>
+    <button class="btn" id="rmSave" style="margin-top:8px">Salvează mementourile</button>
+    <button class="btn s" id="rmPerm" style="margin-top:8px" hidden>Permite notificările pe telefon</button>
+    <p class="hint">Dacă ai uitat o masă, apare un mesaj în Jurnal. Notificările pe telefon apar doar cât aplicația e deschisă sau în fundal; pe web nu se pot trimite cu aplicația închisă complet.</p>
+    <p class="hint" id="rmWebOnly">În versiunea din Claude merge doar mesajul din Jurnal, fără notificări pe telefon.</p>
     <h2>Motoare AI</h2>
     <p class="hint">Pentru estimarea din poză sau descriere poți conecta unul, două sau toate trei motoarele. Cheile rămân doar pe acest telefon și fiecare se trimite doar furnizorului ei.</p>
     <div id="aiCards"></div>
@@ -276,6 +325,7 @@ main{position:relative}
   <button data-v="day" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>Jurnal</button>
   <button data-v="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 20V11M12 20V5M19 20v-6"/></svg>Statistici</button>
   <button data-v="foods"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h10"/></svg>Alimente</button>
+  <button data-v="plan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="17" rx="2"/><path d="M8 2v4M16 2v4M4 10h16M8 14h3M8 17h6"/></svg>Plan</button>
   <button data-v="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>Setări</button>
 </div></nav>
 
@@ -413,14 +463,14 @@ async function ask(prompt,o={}){const c=cfg();const ord=o.only?[o.only]:order(c)
       if(stop)break}
   }
   throw err||{code:'no_key',message:'Niciun motor AI configurat'}}
-async function askOne(provider,key,model,prompt,{signal,images}={}){
+async function askOne(provider,key,model,prompt,{signal,images,long}={}){
   const c={provider,key};
   const imgs=[];for(const b of [].concat(images||[]))imgs.push({mt:b.type||'image/jpeg',data:await b64(b)});
   let r,j;
   try{
     if(c.provider==='anthropic'){
       r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal,headers:{'content-type':'application/json','x-api-key':c.key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-        body:JSON.stringify({model,max_tokens:1200,messages:[{role:'user',content:[...imgs.map(i=>({type:'image',source:{type:'base64',media_type:i.mt,data:i.data}})),{type:'text',text:prompt}]}]})});
+        body:JSON.stringify({model,max_tokens:long?8000:1200,messages:[{role:'user',content:[...imgs.map(i=>({type:'image',source:{type:'base64',media_type:i.mt,data:i.data}})),{type:'text',text:prompt}]}]})});
       j=await r.json().catch(()=>({}));if(r.ok)return(j.content||[]).filter(x=>x.type==='text').map(x=>x.text).join('\n');
     }else if(c.provider==='openai'){
       r=await fetch('https://api.openai.com/v1/responses',{method:'POST',signal,headers:{'content-type':'application/json','authorization':'Bearer '+c.key},
@@ -434,7 +484,7 @@ async function askOne(provider,key,model,prompt,{signal,images}={}){
     }else if(c.provider==='gemini'){
       const tk='dc-nothink-'+model,useT=!lsGet(tk);
       const call=t=>fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',signal,headers:{'content-type':'application/json','x-goog-api-key':c.key},
-        body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt},...imgs.map(i=>({inline_data:{mime_type:i.mt,data:i.data}}))]}],generationConfig:{responseMimeType:'application/json',maxOutputTokens:1500,...(t?{thinkingConfig:{thinkingLevel:'low'}}:{})}})});
+        body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt},...imgs.map(i=>({inline_data:{mime_type:i.mt,data:i.data}}))]}],generationConfig:{responseMimeType:'application/json',maxOutputTokens:long?8192:1500,...(t?{thinkingConfig:{thinkingLevel:'low'}}:{})}})});
       r=await call(useT);j=await r.json().catch(()=>({}));
       if(useT&&r.status===400&&/think/i.test(JSON.stringify(j))){lsSet(tk,'1');r=await call(false);j=await r.json().catch(()=>({}))}if(r.ok)return((j.candidates||[])[0]?.content?.parts||[]).map(p=>p.text||'').join('\n');
     }else throw{code:'no_key',message:'Furnizor necunoscut'};
@@ -549,7 +599,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const assetOk=id=>typeof id==='string'&&/^[A-Za-z0-9_-]{8,64}$/.test(id);
 const phImg=(id,alt='')=>`<img data-pid="${id}" alt="${esc(alt)}">`;
-const foodPic=f=>svgI(f.icon||guessIcon(f.name))+(assetOk(f.photo)?phImg(f.photo):(window.DC&&DC.WK[f.id]&&DC.wkOn()?`<img data-wk="${f.id}" alt="">`:''));
+const foodPic=f=>svgI(f.icon||guessIcon(f.name))+(assetOk(f.photo)?phImg(f.photo):(window.DC&&DC.WK[f.id]&&DC.wkOn()?`<img data-wk="${f.id}" alt="">`:(typeof f.imgUrl==='string'&&/^https:\/\//.test(f.imgUrl)?`<img src="${esc(f.imgUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:'')));
 
 function today(){return new Intl.DateTimeFormat('en-CA',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())}
 function addDays(ds,n){const[y,m,d]=ds.split('-').map(Number);return new Date(Date.UTC(y,m-1,d+n)).toISOString().slice(0,10)}
@@ -592,7 +642,7 @@ const addItem=(d,it)=>addItems(d,[it]);
 function updItem(date,id,patch,drop=[]){return enqueue(()=>mutate(dayPath(date),b=>{if(!b)return null;const o=b;o.date=date;o.items=itemsOf(o).map(i=>{if(i.id!==id)return i;const n={...i,...patch};drop.forEach(k=>delete n[k]);return n});return o},
   c=>itemsOf(c).some(i=>i.id===id&&Object.keys(patch).every(k=>JSON.stringify(i[k])===JSON.stringify(patch[k]))&&drop.every(k=>!(k in i)))))}
 function delItem(date,id){return enqueue(()=>mutate(dayPath(date),b=>{if(!b)return null;const o=b;o.date=date;o.items=itemsOf(o).filter(i=>i.id!==id);return o},c=>!itemsOf(c).some(i=>i.id===id)))}
-function normS(b){const o=b||{};if(!('dailyTarget' in o))o.dailyTarget=null;if(!Array.isArray(o.customFoods))o.customFoods=[];if(!Array.isArray(o.hidden))o.hidden=[];return o}
+function normS(b){const o=b||{};if(!Array.isArray(o.favorites))o.favorites=[];if(!('dailyTarget' in o))o.dailyTarget=null;if(!Array.isArray(o.customFoods))o.customFoods=[];if(!Array.isArray(o.hidden))o.hidden=[];return o}
 function setFoodPhoto(fid,pid){return setS(s=>{const i=s.customFoods.findIndex(x=>x&&x.id===fid);if(i>=0){const o={...s.customFoods[i]};if(pid)o.photo=pid;else delete o.photo;s.customFoods[i]=o}else if(pid)s.customFoods.push({id:fid,photo:pid});return s},s=>{const x=s.customFoods.find(x=>x&&x.id===fid);return pid?!!(x&&x.photo===pid):!(x&&x.photo)})}
 function setS(fn,verify){return enqueue(()=>mutate('settings/main',b=>fn(normS(b)),c=>verify(normS(c?JSON.parse(JSON.stringify(c)):null))))}
 
@@ -610,7 +660,7 @@ function guessIcon(name){const n=norm(name);const pairs=[['pui','pui'],['orez','
 /* ---------- render ---------- */
 function dayItems(d){return itemsOf(days[d]).slice().sort((a,b)=>String(a.t).localeCompare(String(b.t)))}
 const sum=arr=>arr.reduce((s,i)=>s+(+i.kcal||0),0);
-function picHTML(i){return svgI(i.icon||guessIcon(i.name))+(assetOk(i.photo)?phImg(i.photo):(i.fid&&window.DC&&DC.WK[i.fid]&&DC.wkOn()?(()=>{const f=foods().find(x=>x.id===i.fid);return f&&assetOk(f.photo)?phImg(f.photo):`<img data-wk="${i.fid}" alt="">`})():''))}
+function picHTML(i){if(!assetOk(i.photo)&&i.fid){const f=foods().find(x=>x.id===i.fid);if(f)return foodPic({...f,icon:i.icon||f.icon})}return svgI(i.icon||guessIcon(i.name))+(assetOk(i.photo)?phImg(i.photo):'')}
 function renderDay(){
   const t=today();$('dTitle').textContent=cur===t?'Azi':cur===addDays(t,-1)?'Ieri':cur===addDays(t,1)?'Mâine':longDate(cur).split(',')[0];
   $('dSub').textContent=longDate(cur).replace(/^[^,]+,\s*/,'');$('dPick').value=cur;$('todayRow').hidden=cur===t;
@@ -625,7 +675,7 @@ function renderDay(){
   if(!its.length){$('meals').innerHTML=`<div class="empty" style="margin-top:14px">${loaded?'Nimic înregistrat în această zi. Fă o poză, alege o pictogramă sau descrie ce ai mâncat.':'Se încarcă…'}</div>`;return}
   const g={};its.forEach(i=>{const m=MN[i.meal]?i.meal:mealFor(hourOf(i.t));(g[m]=g[m]||[]).push(i)});
   $('meals').innerHTML=MEALS.filter(([k])=>g[k]).map(([k,l])=>`<div class="meal"><div class="mh"><b>${l}</b><span class="num">${fmtN(sum(g[k]))} kcal</span></div><ul class="list">${g[k].map(i=>
-    `<li><button class="it" data-id="${esc(i.id)}"><span class="pic">${picHTML(i)}</span><span class="n">${esc(i.name)}${i.ai?'<span class="ai">estimat</span>':''}</span><span class="k num">${fmtN(i.kcal)} kcal</span><span class="m num">${esc(fmtQ(i.quantity))} ${esc(UW(i.unit,i.quantity))}${i.unit==='buc'&&+i.pieceG>0?` <span style="opacity:.75">(≈ ${esc(fmtQ(Math.round(+i.quantity*+i.pieceG)))} g)</span>`:''} · ${esc(hm(i.t))}</span></button></li>`).join('')}</ul></div>`).join('');
+    `<li><button class="it" data-id="${esc(i.id)}"><span class="pic">${picHTML(i)}</span><span class="n">${esc(i.name)}${i.ai?'<span class="ai">estimat</span>':''}</span><span class="k num">${fmtN(i.kcal)} kcal</span><span class="m num">${i.portion?(i.unit==='buc'||/\(/.test(i.portion)?esc(i.portion):esc(i.portion)+' ('+esc(fmtQ(i.quantity))+' '+esc(i.unit)+')'):esc(fmtQ(i.quantity))+' '+esc(UW(i.unit,i.quantity))}${i.unit==='buc'&&+i.pieceG>0?` <span style="opacity:.75">(≈ ${esc(fmtQ(Math.round(+i.quantity*+i.pieceG)))} g)</span>`:''} · ${esc(hm(i.t))}</span></button></li>`).join('')}</ul></div>`).join('');
 }
 function renderStats(){
   const t=today(),ds=[];for(let i=range-1;i>=0;i--)ds.push(addDays(t,-i));
@@ -661,7 +711,7 @@ function fillProfile(){const pr=settings.profile;if(!pr||document.activeElement&
   $('tSex').querySelectorAll('[data-s]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.s===pr.sex)));if(pr.age)$('tAge').value=pr.age;if(pr.heightCm)$('tH').value=pr.heightCm;if(pr.weightKg)$('tW').value=pr.weightKg;
   if(pr.activity)$('tAct').value=String(pr.activity);if(pr.goal!=null)$('tGoal').value=String(pr.goal);calcTarget()}
 function renderSet(){fillProfile();if(document.activeElement!==$('target'))$('target').value=settings.dailyTarget>0?settings.dailyTarget:''}
-function render(){renderDay();renderStats();renderFoods();renderSet()}
+function render(){renderDay();renderStats();renderFoods();renderSet();try{renderWater();renderFast();renderRemind();renderWeight();renderHabits();renderPlan();renderExtraSet()}catch(e){console.error(e)}}
 
 /* ---------- ui helpers ---------- */
 let tt;function toast(m,act,fn){const t=$('toast');t.textContent=m;if(act){const b=document.createElement('button');b.textContent=act;b.onclick=()=>{t.hidden=true;fn()};t.append(b)}t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,act?5000:2400)}
@@ -721,41 +771,55 @@ function openAdd(){
   if(!db)return toast('Baza de date nu este încă disponibilă');
   selMeal=selMeal||defMeal();
   openSheet(`<h3>Adaugă</h3>${mealChips('mc')}
-  <div class="row2" style="margin-top:12px"><button class="btn s" id="aCam">Fă o poză</button><button class="btn s" id="aGal">Din galerie</button></div>
+  <div class="row2" style="margin-top:12px"><button class="btn s" id="aCam">Fă o poză</button><button class="btn s" id="aGal">Din galerie</button></div>${WEB?'<button class="btn s" id="aScan" style="margin-top:10px">Scanează cod de bare</button>':''}
   <button class="btn s" id="aTxt" style="margin-top:10px">Descrie ce ai mâncat</button>
-  <div class="search" style="margin-top:8px"><input class="inp" id="aSearch" type="search" placeholder="Caută aliment (ex: orez, pui)…" autocomplete="off"></div>
-  <div class="seg" id="aTabs"><button data-t="rec" aria-pressed="false">Recente</button><button data-t="all" aria-pressed="false">Toate</button></div>
+  <div class="search" style="margin-top:8px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center"><input class="inp" id="aSearch" type="search" placeholder="${WEB?'Caută aliment sau produs (ex: orez, iaurt Danone)…':'Caută aliment (ex: orez, pui)…'}" autocomplete="off">${micBtn('aMic')}</div>
+  <div class="seg seg3" id="aTabs"><button data-t="rec" aria-pressed="false">Recente</button><button data-t="fav" aria-pressed="false">★ Favorite</button><button data-t="all" aria-pressed="false">Toate</button></div>
   <ul class="flist" id="aList"></ul>
   <button class="btn s" id="aManual" style="margin-top:12px">Introducere manuală (nume + kcal)</button>`);
   $('sheet').querySelector('h3').textContent='Adaugă — '+longDate(cur).replace(/ \d{4}$/,'');
   bindMeal('mc');
-  const recent=recentFoods();let tab=recent.length?'rec':'all';
-  const row=(f,q,u,k)=>`<li><button class="frow" data-f="${esc(f.id)}" data-q="${q}" data-u="${esc(u)}"><span class="circ">${foodPic(f)}</span><span class="nm">${esc(f.name.replace(/\s*\(.*\)$/,''))}</span><span class="pt num">${esc(fmtQ(q))} ${esc(u)}${u==='buc'&&f.pieceG?' ('+fmtQ(q*f.pieceG)+' g)':''} · ${fmtN(k)} kcal</span></button><button class="plus" data-qa="${esc(f.id)}" data-q="${q}" data-u="${esc(u)}" aria-label="Adaugă rapid ${esc(f.name)}">+</button></li>`;
-  const draw=()=>{const qq=norm($('aSearch').value.trim()),h=hiddenSet();$('aTabs').hidden=!!qq||!recent.length;
+  const recent=recentFoods();const favs=()=>foods().filter(f=>favSet().has(f.id)&&!hiddenSet().has(f.id));let tab=recent.length?'rec':(favs().length?'fav':'all');
+  let online=[],onQ='',onCtl=null,onSt='',onT=null;const onMap={};
+  const pq=f=>{const p=porOf(f)[0];return p?{q:p[1],u:f.unit,l:p[0]}:{q:defQ(f),u:f.unit,l:''}};
+  const row=(f,q,u,l,k)=>`<li><button class="frow" data-f="${esc(f.id)}" data-q="${q}" data-u="${esc(u)}" data-l="${esc(l||'')}"><span class="circ">${foodPic(f)}</span><span class="nm">${esc(f.off?f.name:f.name.replace(/\s*\(.*\)$/,''))}</span><span class="pt num">${l?esc(porTxt(l,q,u)):esc(fmtQ(q))+' '+esc(u)+(u==='buc'&&f.pieceG?' ('+fmtQ(q*f.pieceG)+' g)':'')} · ${fmtN(k)} kcal</span></button><button class="plus" data-qa="${esc(f.id)}" data-q="${q}" data-u="${esc(u)}" data-l="${esc(l||'')}" aria-label="Adaugă rapid ${esc(f.name)}">+</button></li>`;
+  const prow=f=>{const p=pq(f);return row(f,p.q,p.u,p.l,kcalFor(f,p.q,p.u))};
+  const draw=()=>{const qq=norm($('aSearch').value.trim()),h=hiddenSet();$('aTabs').hidden=!!qq;
     $('aTabs').querySelectorAll('[data-t]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.t===tab)));
-    let html;if(!qq&&tab==='rec'&&recent.length)html=recent.map(r=>row(r.f,r.q,r.u,kcalFor(r.f,r.q,r.u))).join('');
-    else{const fs=foods().filter(f=>!h.has(f.id)&&(!qq||norm(f.name).includes(qq)));html=fs.map(f=>{const q=defQ(f),u=f.unit;return row(f,q,u,kcalFor(f,q,u))}).join('')}
-    $('aList').innerHTML=html||'<li style="display:block"><div class="empty">Niciun rezultat. Folosește introducerea manuală sau descrierea.</div></li>'};
+    let html;
+    if(!qq&&tab==='rec')html=recent.length?recent.map(r=>{const pl=porOf(r.f).find(x=>x[1]===r.q&&r.u===r.f.unit);return row(r.f,r.q,r.u,pl?pl[0]:'',kcalFor(r.f,r.q,r.u))}).join(''):'<li style="display:block"><div class="empty">Încă nimic recent. Alimentele adăugate apar aici.</div></li>';
+    else if(!qq&&tab==='fav'){const fv=favs();html=fv.length?fv.map(prow).join(''):'<li style="display:block"><div class="empty">Niciun favorit. Apasă ★ într-un aliment ca să-l salvezi aici.</div></li>'}
+    else{const fs=foods().filter(f=>!h.has(f.id)&&(!qq||norm(f.name).includes(qq)));html=fs.map(prow).join('');
+      if(WEB&&qq.length>=3){html+=`<li class="sec" style="display:block;padding:14px 0 2px"><b>Produse din magazin</b> <span class="hint" style="margin:0">· Open Food Facts</span></li>`;
+        html+=onQ===qq&&online.length?online.map(prow).join(''):`<li style="display:block"><p class="hint" style="margin:4px 0">${onSt||'Caut online…'}</p></li>`}
+      else if(!fs.length)html='<li style="display:block"><div class="empty">Niciun rezultat. Folosește introducerea manuală sau descrierea.</div></li>'}
+    $('aList').innerHTML=html;
+    if(WEB&&qq.length>=3&&onQ!==qq){clearTimeout(onT);onT=setTimeout(async()=>{const q=norm($('aSearch')?$('aSearch').value.trim():'');if(q.length<3)return;if(onCtl)onCtl.abort();onCtl=new AbortController();onSt='Caut online…';
+      try{const r=await offSearch($('aSearch').value.trim(),onCtl.signal);online=r;onQ=q;r.forEach(f=>onMap[f.id]=f);onSt=r.length?'':'Niciun produs găsit online.';if(!r.length)onQ=q}catch(e){if(e&&e.name==='AbortError')return;onSt='Căutarea online nu merge acum (internet?).';onQ=q;online=[]}
+      if($('aList'))draw()},600)}};
   draw();$('aSearch').oninput=draw;$('aTabs').onclick=e=>{const b=e.target.closest('[data-t]');if(b){tab=b.dataset.t;draw()}};
+  listen($('aMic'),(t)=>{$('aSearch').value=t;draw()});
+  const findF=id=>foods().find(x=>x.id===id)||onMap[id];
   $('aList').onclick=async e=>{const qa=e.target.closest('[data-qa]'),fr=e.target.closest('[data-f]');
-    if(qa){const f=foods().find(x=>x.id===qa.dataset.qa);if(!f)return;const q=+qa.dataset.q,u=qa.dataset.u;
-      const item={id:newId(),name:f.name,quantity:q,unit:u,kcal:kcalFor(f,q,u),t:nowISO(),meal:selMeal,icon:f.icon||guessIcon(f.name),fid:f.id};{const n=nutrFor(f,q,u);if(n)item.nutr=n}if(u==='buc'&&f.pieceG)item.pieceG=f.pieceG;
-      const d=cur;qa.textContent='✓';qa.disabled=true;setTimeout(()=>{qa.textContent='+';qa.disabled=false},900);
+    if(qa){const f=findF(qa.dataset.qa);if(!f)return;const q=+qa.dataset.q,u=qa.dataset.u,l=qa.dataset.l;
+      const item={id:newId(),name:f.name,quantity:q,unit:u,kcal:kcalFor(f,q,u),t:nowISO(),meal:selMeal,icon:f.icon||guessIcon(f.name),fid:f.id};if(l)item.portion=l;{const n=nutrFor(f,q,u);if(n)item.nutr=n}if(u==='buc'&&f.pieceG)item.pieceG=f.pieceG;
+      const d=cur;qa.textContent='✓';qa.disabled=true;setTimeout(()=>{qa.textContent='+';qa.disabled=false},900);if(f.off)saveOffFood(f);
       if(await run(addItem(d,item)))toast(`Adăugat: ${f.name.replace(/\s*\(.*\)$/,'')} · ${fmtN(item.kcal)} kcal`,'Anulează',()=>run(delItem(d,item.id),'Anulat'));return}
-    if(fr)addForm(foods().find(f=>f.id===fr.dataset.f),+fr.dataset.q,fr.dataset.u)};
+    if(fr){const f=findF(fr.dataset.f);if(f)addForm(f,+fr.dataset.q,fr.dataset.u,fr.dataset.l)}};
   $('aManual').onclick=()=>addForm(null);
   $('aCam').onclick=()=>pickPhoto(true,openPhoto);$('aGal').onclick=()=>pickPhoto(false,openPhoto);
-  $('aTxt').onclick=()=>openPhoto(null);
+  $('aTxt').onclick=()=>openPhoto(null);if($('aScan'))$('aScan').onclick=openScan;
 }
-function addForm(food,q0,u0){
+function addForm(food,q0,u0,l0){
   const units=food?FAM[food.unit]:UNITS;const quick=food?(food.unit==='buc'?[1,2,3,4]:food.unit==='ml'?[100,200,250,330,500]:[50,100,150,200,250]):[];
   let icon=food?(food.icon||guessIcon(food.name)):'farfurie',photo=null;
-  openSheet(`<div class="big-ic" id="fIcBox"><span class="ph64">${food?foodPic(food):svgI(icon)}</span><div><h3 style="margin:0">${food?esc(food.name):'Aliment manual'}</h3>${food?`<p class="hint num" style="margin:0">${fmtN(food.kcalPer100)} kcal ${per(food)}</p>`:''}</div></div>
+  openSheet(`<div class="big-ic" id="fIcBox"><span class="ph64">${food?foodPic(food):svgI(icon)}</span><div style="flex:1"><h3 style="margin:0">${food?esc(food.name):'Aliment manual'}</h3>${food?`<p class="hint num" style="margin:0">${fmtN(food.kcalPer100)} kcal ${per(food)}${food.off?' · Open Food Facts':''}</p>`:''}</div>${food?`<button class="sb fav" id="fFav" aria-pressed="${favSet().has(food.id)}" aria-label="Favorit">★</button>`:''}</div>
   <div style="margin-top:12px">${mealChips('mc2')}</div>
   ${food?'':'<label for="fName">Nume aliment</label><input class="inp" id="fName" autocomplete="off"><label>Pictogramă</label><div class="igrid" id="fIcons"></div>'}
   <div class="row2"><div><label for="fQty">Cantitate</label><span class="suf" id="fQs" data-u="${food&&u0&&units.includes(u0)?u0:units[0]}"><input class="inp num" id="fQty" type="number" inputmode="decimal" min="0" step="any" value="${food?(q0>0?q0:defQ(food)):''}"></span></div>
   <div><label for="fUnit">Unitate</label><select class="inp" id="fUnit">${units.map(u=>uopt(u,food&&u0)).join('')}</select></div></div>
   ${food&&food.unit==='buc'&&food.pieceG?`<p class="hint" id="fPc" style="margin:6px 0 0 2px;opacity:.8">${pcs(1,'buc',food.pieceG)}</p>`:''}
+  ${porOf(food).length?`<div class="chips" id="fPor" style="margin-top:10px">${porOf(food).map(([l,g])=>`<button class="chip" data-pq="${g}" data-pl="${esc(l)}" aria-pressed="${l===l0}">${esc(porTxt(l,g,food.unit))}</button>`).join('')}</div>`:''}
   ${quick.length?`<div class="chips" id="fQuick" style="margin-top:10px">${quick.map(v=>`<button class="chip num" data-q="${v}">${v} ${UW(food.unit,v)}</button>`).join('')}</div>`:''}
   <div class="calc"><span>Calorii</span><span class="suf" data-u="kcal" style="max-width:170px"><input class="inp num" id="fKcal" type="number" inputmode="numeric" min="0" step="1" style="text-align:right;font-weight:800;font-size:22px" placeholder="${food?'auto':'ex: 250'}"></span></div>
   ${food&&food.mac?'<p class="npv num" id="fNut"></p>':''}${food?'<p class="hint">Calculat automat din cantitate. Poți scrie altă valoare.</p>'+LEG:`<label class="chk"><input type="checkbox" id="fSave"> Salvează ca aliment personalizat</label>
@@ -768,7 +832,11 @@ function addForm(food,q0,u0){
   let touched=false;const updN=()=>{const el=$('fNut');if(!el)return;const n=nutrFor(food,numv('fQty'),$('fUnit').value);el.innerHTML=n?['c','f','p'].map(k=>`${mbadge(k)} ${fmtQ(n[k])} g`).join(' &nbsp; ')+` &nbsp; fibre ${fmtQ(n.fi)} g`:''};
   const upd=()=>{updN();if(food&&!touched)$('fKcal').value=kcalFor(food,numv('fQty'),$('fUnit').value)||''};
   upd();$('fQty').oninput=upd;$('fUnit').onchange=()=>{$('fQs').dataset.u=$('fUnit').value;upd()};$('fKcal').oninput=()=>{touched=$('fKcal').value!==''};
-  if($('fQuick'))$('fQuick').onclick=e=>{const b=e.target.closest('[data-q]');if(!b)return;$('fQty').value=b.dataset.q;$('fUnit').value=food.unit;$('fQs').dataset.u=food.unit;touched=false;upd()};
+  let plab=l0||'';const markP=()=>{if($('fPor'))$('fPor').querySelectorAll('[data-pl]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.pl===plab)))};
+  if($('fPor'))$('fPor').onclick=e=>{const b=e.target.closest('[data-pq]');if(!b)return;plab=b.dataset.pl;$('fQty').value=b.dataset.pq;$('fUnit').value=food.unit;$('fQs').dataset.u=food.unit;touched=false;markP();upd()};
+  $('fQty').addEventListener('input',()=>{if(plab){plab='';markP()}});
+  if($('fFav'))$('fFav').onclick=async()=>{try{const on=await toggleFav(food);$('fFav').setAttribute('aria-pressed',String(on));toast(on?'Adăugat la favorite':'Scos de la favorite')}catch(e){toast('Nu s-a putut salva')}};
+  if($('fQuick'))$('fQuick').onclick=e=>{const b=e.target.closest('[data-q]');if(!b)return;$('fQty').value=b.dataset.q;$('fUnit').value=food.unit;$('fQs').dataset.u=food.unit;touched=false;plab='';markP();upd()};
   if(!food){
     const drawIc=()=>{$('fIcons').innerHTML=ICK.map(k=>`<button class="tl" data-i="${k}" aria-pressed="${k===icon}" aria-label="${k}">${svgI(k)}</button>`).join('')};drawIc();
     $('fIcons').onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;icon=b.dataset.i;drawIc();$('fIcBox').querySelector('svg').outerHTML=svgI(icon)};
@@ -782,7 +850,7 @@ function addForm(food,q0,u0){
   $('fCancel').onclick=openAdd;
   $('fOk').onclick=async()=>{const name=food?food.name:$('fName').value.trim(),qty=numv('fQty'),unit=$('fUnit').value,kcal=Math.round(numv('fKcal'));
     if(!name)return toast('Scrie numele alimentului');if(!(qty>0))return toast('Cantitatea trebuie să fie mai mare decât 0');if(!(kcal>=0))return toast('Introdu caloriile');
-    const item={id:newId(),name,quantity:qty,unit,kcal,t:nowISO(),meal:selMeal,icon};if(food)item.fid=food.id;{const n=food&&nutrFor(food,qty,unit);if(n){const base=kcalFor(food,qty,unit);item.nutr=base>0&&kcal!==base?scaleN(n,kcal/base):n}}if(food&&unit==='buc'&&food.pieceG)item.pieceG=food.pieceG;const d=cur;$('fOk').disabled=true;
+    const item={id:newId(),name,quantity:qty,unit,kcal,t:nowISO(),meal:selMeal,icon};if(food)item.fid=food.id;if(food&&plab&&unit===food.unit)item.portion=plab;if(food&&food.off)saveOffFood(food);{const n=food&&nutrFor(food,qty,unit);if(n){const base=kcalFor(food,qty,unit);item.nutr=base>0&&kcal!==base?scaleN(n,kcal/base):n}}if(food&&unit==='buc'&&food.pieceG)item.pieceG=food.pieceG;const d=cur;$('fOk').disabled=true;
     const saveCustom=!food&&$('fSave').checked?numv('fPer'):NaN;const ph=photo;const useAsFood=!!(food&&$('fUse')&&$('fUse').checked);
     closeSheet();
     if(saveCustom>=0){const fu=unit==='kg'?'g':unit==='L'?'ml':unit;const nf={id:'c-'+newId(),name,kcalPer100:saveCustom,unit:fu,icon};
@@ -900,7 +968,7 @@ function openItem(id){
     if(!name)return toast('Scrie numele');if(!(qv>0))return toast('Cantitate invalidă');if(!(k>=0))return toast('Calorii invalide');
     const nv={};let anyN=false;NK.forEach(([kk])=>{const v=$('eN_'+kk).value.trim();if(v!==''){nv[kk]=r1(Math.max(0,numv('eN_'+kk)||0));anyN=true}else nv[kk]=0});
     closeSheet();const patch={name,quantity:qv,unit,kcal:k,meal,icon};const drop=[];if(anyN)patch.nutr=nv;else if(it.nutr)drop.push('nutr');
-    if(k!==+it.kcal||qv!==+it.quantity)drop.push('ai');
+    if(k!==+it.kcal||qv!==+it.quantity)drop.push('ai');if(it.portion&&(qv!==+it.quantity||unit!==it.unit))drop.push('portion');
     if(np){toast('Se încarcă poza…');const pid=await uploadPhoto(np);if(pid)patch.photo=pid}else if(dp)drop.push('photo');
     await run(updItem(d,id,patch,drop.filter(x=>x in it)),'Modificat')};
   $('eCopy').onclick=async()=>{const to=$('eTo').value;if(!/^\d{4}-\d{2}-\d{2}$/.test(to))return toast('Alege o dată');
@@ -964,7 +1032,7 @@ addEventListener('popstate',()=>{if(skipPop>0){skipPop--;return}
   try{history.back()}catch(e){}});
 $('goToday').onclick=()=>{cur=today();renderDay()};
 /* swipe left/right anywhere else to change page (Jurnal ↔ Statistici ↔ Alimente ↔ Setări) */
-{const ORDER=['day','stats','foods','set'];let x0=null,y0=0,t0=0;const M=document.querySelector('main');
+{const ORDER=['day','stats','foods','plan','set'];let x0=null,y0=0,t0=0;const M=document.querySelector('main');
  M.addEventListener('touchstart',e=>{if(e.touches.length!==1||!$('sheetBack').hidden||e.target.closest('.daynav,.dial,input,select,textarea,details')){x0=null;return}x0=e.touches[0].clientX;y0=e.touches[0].clientY;t0=Date.now()},{passive:true});
  M.addEventListener('touchend',e=>{if(x0==null)return;const dx=e.changedTouches[0].clientX-x0,dy=e.changedTouches[0].clientY-y0,dt=Date.now()-t0;x0=null;
    if(Math.abs(dx)<70||Math.abs(dx)<1.6*Math.abs(dy)||dt>800)return;const j=ORDER.indexOf(curView)+(dx<0?1:-1);if(j<0||j>=ORDER.length)return;
@@ -987,6 +1055,178 @@ $('clearTarget').onclick=()=>{$('target').value='';run(setS(s=>{s.dailyTarget=nu
 addEventListener('resize',()=>{if(!$('v-stats').hidden)renderStats()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
 
+/* ================= features v3: portions, favorites, online foods, barcode, voice, water, weight, fasting, habits, reminders, meal plans ================= */
+const WEB=!!window.DC;
+/* ---------- household portions: [label, amount in the food's unit (g / ml / buc)] ---------- */
+const POR={'p-pui':[['1 piept',150],['1 porție',120]],'p-orez':[['1 bol',150],['1 lingură',15]],'p-cartofi':[['1 cartof mediu',150],['1 porție',200]],'p-paste':[['1 farfurie',200],['1 bol',150]],
+ 'p-oua':[['1 ou',1],['2 ouă',2],['3 ouă',3]],'p-paine':[['1 felie',30],['2 felii',60]],'p-lapte':[['1 pahar',250],['1 cană',300],['1 lingură',15]],'p-iaurt':[['1 pahar',150],['1 lingură',20]],
+ 'p-branza':[['1 felie',30],['1 porție',50]],'p-mere':[['1 măr mediu',180]],'p-pere':[['1 pară medie',180]],'p-banane':[['1 banană medie',120]],'p-legume':[['1 bol',150],['1 porție',200]],
+ 'p-fructe':[['1 bol',150]],'p-ulei':[['1 lingură',13],['1 linguriță',5]],'p-ovaz':[['1 bol',50],['1 lingură',10]],'p-porc':[['1 cotlet',150]],'p-vita':[['1 friptură',200]],'p-peste':[['1 file',150]],
+ 'p-rosii':[['1 roșie medie',120]],'p-castraveti':[['1 castravete',200],['3 felii',40]],'p-morcovi':[['1 morcov',70]],'p-salata':[['1 bol',100]],'p-ciorba':[['1 farfurie',350],['1 bol',250]],
+ 'p-mamaliga':[['1 porție',200],['1 felie',100]],'p-fasole':[['1 bol',200]],'p-pizza':[['1 felie',110],['1 pizza',450]],'p-struguri':[['1 ciorchine mic',150]],'p-portocale':[['1 portocală',180]],
+ 'p-nuci':[['1 mână',30]],'p-ciocolata':[['1 rând',25],['1 tabletă',100]],'p-inghetata':[['1 cupă',100],['1 cornet',70]],'p-cafea':[['1 ceașcă',150],['1 espresso',30]],'p-suc':[['1 pahar',250]],
+ 'p-bere':[['1 sticlă',500],['1 halbă',400]],'p-vin':[['1 pahar',150]]};
+const porOf=f=>f?(POR[f.id]||(Array.isArray(f.portions)?f.portions.filter(p=>Array.isArray(p)&&p[0]&&+p[1]>0):[])):[];
+const porTxt=(l,q,u)=>u==='buc'?l:`${l} (${fmtQ(q)} ${u})`;
+const favSet=()=>new Set(Array.isArray(settings.favorites)?settings.favorites:[]);
+function toggleFav(f){const on=!favSet().has(f.id);return setS(s=>{s.favorites=on?[...new Set([...s.favorites,f.id])]:s.favorites.filter(x=>x!==f.id);
+  if(on&&f.off&&!s.customFoods.some(x=>x&&x.id===f.id))s.customFoods.push(offStore(f));return s},s=>s.favorites.includes(f.id)===on).then(()=>on)}
+/* ---------- Open Food Facts (free, ODbL) — web version only ---------- */
+const OFF_F='code,product_name,product_name_ro,brands,nutriments,image_front_small_url,serving_quantity,serving_size';
+function offFood(p){if(!p)return null;const n=p.nutriments||{};let kcal=+n['energy-kcal_100g'];if(!(kcal>=0)&&+n.energy_100g>0)kcal=n.energy_100g/4.184;if(!(kcal>=0))return null;
+  const name=String(p.product_name_ro||p.product_name||'').trim();if(!name)return null;const brand=String(p.brands||'').split(',')[0].trim();
+  const ml=n['energy-kcal_100ml']!=null&&n['energy-kcal_100g']==null;const sq=+p.serving_quantity;
+  const img=typeof p.image_front_small_url==='string'&&p.image_front_small_url.startsWith('https://')?p.image_front_small_url:'';
+  return{id:'off-'+String(p.code||'').replace(/[^0-9A-Za-z]/g,'').slice(0,40),name:(brand&&!name.toLowerCase().includes(brand.toLowerCase())?`${name} (${brand})`:name).slice(0,90),kcalPer100:Math.round(kcal*10)/10,unit:ml?'ml':'g',
+    mac:[r1(n.carbohydrates_100g),r1(n.fat_100g),r1(n.proteins_100g),r1(n.fiber_100g)],imgUrl:img,off:true,icon:guessIcon(name),portions:sq>0&&sq<5000?[[String(p.serving_size||'1 porție').slice(0,30),Math.round(sq)]]:[]}}
+const offStore=f=>({id:f.id,name:f.name,kcalPer100:f.kcalPer100,unit:f.unit,mac:f.mac,imgUrl:f.imgUrl,portions:f.portions,icon:f.icon,src:'off'});
+async function offSearch(q,signal){const u='https://world.openfoodfacts.org/cgi/search.pl?'+new URLSearchParams({search_terms:q,search_simple:1,action:'process',json:1,page_size:24,sort_by:'unique_scans_n',fields:OFF_F});
+  const r=await fetch(u,{signal});if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();return(j.products||[]).map(offFood).filter(Boolean)}
+async function offCode(code){const r=await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=${OFF_F}`);if(r.status===404)return null;if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();return j.status===1||j.product?offFood({...j.product,code}):null}
+function saveOffFood(f){if(!f||!f.off)return;if((settings.customFoods||[]).some(x=>x&&x.id===f.id))return;run(setS(s=>{if(!s.customFoods.some(x=>x&&x.id===f.id))s.customFoods.push(offStore(f));return s},s=>s.customFoods.some(x=>x&&x.id===f.id)),null)}
+/* ---------- voice (web browsers with SpeechRecognition) ---------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+function micBtn(id){return SR?`<button class="sb mic" id="${id}" aria-label="Spune cu vocea"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>`:''}
+function listen(btn,onText){if(!SR||!btn)return;btn.onclick=()=>{let rec;try{rec=new SR()}catch(e){return toast('Recunoașterea vocală nu e disponibilă')}rec.lang='ro-RO';rec.interimResults=true;rec.maxAlternatives=1;
+  btn.classList.add('rec');rec.onresult=e=>{let t='';for(const r of e.results)t+=r[0].transcript;onText(t.trim(),e.results[e.results.length-1].isFinal)};rec.onerror=e=>{btn.classList.remove('rec');if(e.error==='not-allowed')toast('Permite accesul la microfon')};rec.onend=()=>btn.classList.remove('rec');try{rec.start()}catch(e){btn.classList.remove('rec')}}}
+/* ---------- barcode scanner (camera + BarcodeDetector) ---------- */
+function openScan(){
+  if(!db)return toast('Baza de date nu este încă disponibilă');selMeal=selMeal||defMeal();
+  const canCam=WEB&&!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)&&'BarcodeDetector' in window;
+  openSheet(`<h3>Scanează codul de bare</h3>${canCam?'<div class="photo" style="aspect-ratio:4/3;position:relative"><video id="scV" playsinline muted style="width:100%;height:100%;object-fit:cover"></video><div class="scanbox"></div></div><p class="hint" id="scSt">Ține codul în cadru…</p>':'<p class="hint">Camera pentru coduri de bare nu e disponibilă în acest browser. Scrie cifrele de sub codul de bare.</p>'}
+  <label for="scCode">Cod de bare (cifre)</label><div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px"><input class="inp num" id="scCode" inputmode="numeric" autocomplete="off" placeholder="ex: 5941234567890"><button class="btn" id="scGo" style="width:auto">Caută</button></div>
+  <p class="hint">Date despre produse: Open Food Facts (bază gratuită, completată de voluntari).</p><div class="acts"><button class="btn s" id="scBack">Înapoi</button></div>`);
+  let stream=null,stop=false;sheetCleanup=()=>{stop=true;if(stream)stream.getTracks().forEach(t=>t.stop())};
+  const lookup=async code=>{code=String(code).replace(/\D/g,'');if(code.length<6)return toast('Cod prea scurt');if($('scSt'))$('scSt').textContent='Caut produsul '+code+'…';
+    try{const f=await offCode(code);if(!f){if($('scSt'))$('scSt').textContent='Produsul '+code+' nu e în baza Open Food Facts. Îl poți adăuga manual.';toast('Produs negăsit');return}addForm(f)}
+    catch(e){toast('Nu pot căuta produsul (internet?)')}};
+  $('scGo').onclick=()=>lookup($('scCode').value);$('scBack').onclick=openAdd;
+  if(canCam)(async()=>{try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});if(stop){stream.getTracks().forEach(t=>t.stop());return}const v=$('scV');v.srcObject=stream;await v.play();
+      const det=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e']});
+      while(!stop){try{const r=await det.detect(v);if(r&&r[0]&&r[0].rawValue){stop=true;navigator.vibrate&&navigator.vibrate(60);stream.getTracks().forEach(t=>t.stop());lookup(r[0].rawValue);break}}catch(e){}await new Promise(x=>setTimeout(x,250))}}
+    catch(e){if($('scSt'))$('scSt').textContent='Nu pot porni camera. Permite accesul la cameră sau scrie codul.'}})();
+}
+/* ---------- water ---------- */
+const GL=250;
+function updWater(date,delta,abs){let want=null;return enqueue(()=>mutate(dayPath(date),b=>{const o=b||{};o.date=date;if(!Array.isArray(o.items))o.items=[];const cur0=+o.water||0;want=Math.max(0,Math.min(10000,abs!=null?abs:cur0+delta));o.water=want;return o},c=>c&&+c.water===want))}
+function renderWater(){const el=$('waterCard');if(!el)return;const w=+((days[cur]||{}).water)||0,tg=+settings.waterTarget||2000,n=Math.max(4,Math.min(12,Math.round(tg/GL))),full=Math.floor(w/GL);
+  el.innerHTML=`<div class="ch"><b>Apă</b><span class="num">${fmtN(w)} / ${fmtN(tg)} ml</span></div><div class="glasses">${Array.from({length:n},(_,i)=>`<button class="gl${i<full?' on':''}" data-g="${i}" aria-label="${(i+1)*GL} ml">${glassSvg}</button>`).join('')}</div>
+  <div class="row2" style="margin-top:6px"><button class="sb" data-wd="-${GL}" aria-label="Scade un pahar (${GL} ml)" style="font-size:22px">−</button><button class="sb" data-wd="${GL}" aria-label="Adaugă un pahar (${GL} ml)" style="font-size:22px">+</button></div>`}
+const glassSvg='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14l-2 18H7z" fill="none" stroke="currentColor" stroke-width="1.6"/><path class="wf" d="M6.2 9h11.6l-1.4 11.2H7.6z"/></svg>';
+$('waterCard').addEventListener('click',e=>{const g=e.target.closest('[data-g]'),d=e.target.closest('[data-wd]');const w=+((days[cur]||{}).water)||0;
+  if(g){const v=(+g.dataset.g+1)*GL;run(updWater(cur,0,v===w?v-GL:v))}else if(d)run(updWater(cur,+d.dataset.wd))});
+/* ---------- fasting ---------- */
+let fasting={active:null,sessions:[]};
+const fmtDur=ms=>{const m=Math.max(0,Math.floor(ms/60000));return Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')+' min'};
+function setFast(fn,verify){return enqueue(()=>mutate('fasting/main',b=>{const o=b||{};if(!Array.isArray(o.sessions))o.sessions=[];if(!('active' in o))o.active=null;return fn(o)},c=>verify(c||{})))}
+function renderFast(){const el=$('fastCard');if(!el)return;const a=fasting.active;
+  if(a&&a.start){const el0=Date.now()-Date.parse(a.start),goal=(+a.goalH||16)*3600000,pct=Math.min(100,el0/goal*100);
+    el.innerHTML=`<div class="ch"><b>Post</b><span class="num">${fmtN(+a.goalH||16)} h</span></div><div class="big3 num" id="fastT">${fmtDur(el0)}</div><div class="pbar"><i style="width:${pct}%"></i></div>
+    <p class="hint" style="margin:4px 0 6px">${pct>=100?'Obiectiv atins! ':''}Început: ${esc(hm(a.start))}${pct<100?' · rămas '+fmtDur(goal-el0):''}</p><button class="sb" id="fastStop" style="width:100%">Oprește postul</button>`}
+  else{const last=(fasting.sessions||[]).slice(-1)[0];
+    el.innerHTML=`<div class="ch"><b>Post</b><span class="hint" style="margin:0">${last?'ultimul: '+fmtDur(Date.parse(last.end)-Date.parse(last.start)):'inactiv'}</span></div>
+    <div class="chips" id="fastG" style="gap:6px;margin:6px 0">${[12,14,16,18].map(h=>`<button class="chip num" data-h="${h}" aria-pressed="${h===(+settings.fastGoal||16)}" style="min-height:44px;padding:0 10px">${h}:${24-h}</button>`).join('')}</div>
+    <button class="sb" id="fastStart" style="width:100%">Începe postul</button>`}}
+$('fastCard').addEventListener('click',e=>{const g=e.target.closest('[data-h]');
+  if(g){const h=+g.dataset.h;run(setS(s=>{s.fastGoal=h;return s},s=>s.fastGoal===h))}
+  if(e.target.closest('#fastStart')){const start=nowISO(),h=+settings.fastGoal||16;run(setFast(o=>{o.active={start,goalH:h};return o},c=>c.active&&c.active.start===start),'Post început ('+h+' h)')}
+  if(e.target.closest('#fastStop')){const a=fasting.active;if(!a)return;const end=nowISO();run(setFast(o=>{if(o.active)o.sessions=[...o.sessions,{start:o.active.start,end,goalH:o.active.goalH}].slice(-200);o.active=null;return o},c=>!c.active),'Post oprit: '+fmtDur(Date.parse(end)-Date.parse(a.start)))}});
+setInterval(()=>{const a=fasting.active,t=$('fastT');if(a&&t&&!$('v-day').hidden)renderFast()},30000);
+/* ---------- weight ---------- */
+let weights=[];
+function renderWeight(){const svg=$('wSvg');if(!svg)return;const es=weights.slice().sort((a,b)=>a.date.localeCompare(b.date)).slice(-120);const last=es[es.length-1];
+  if(document.activeElement!==$('wIn'))$('wIn').placeholder=last?String(last.kg):'ex: 82,5';
+  const h=settings.profile&&+settings.profile.heightCm;const m30=es.filter(e=>e.date>=addDays(today(),-30));
+  $('wInfo').textContent=last?`Ultima: ${fmtQ(last.kg)} kg (${last.date.split('-').reverse().join('.')})`+(m30.length>1?` · 30 de zile: ${m30[m30.length-1].kg-m30[0].kg>0?'+':''}${fmtQ(Math.round((m30[m30.length-1].kg-m30[0].kg)*10)/10)} kg`:'')+(h?` · IMC ${fmtQ(Math.round(last.kg/((h/100)**2)*10)/10)}`:''):'Adaugă greutatea ca să vezi evoluția.';
+  const draw=()=>{const W=svg.clientWidth,H=svg.clientHeight;if(!W||es.length<2){svg.innerHTML=es.length===1?`<text x="50%" y="50%" text-anchor="middle" fill="currentColor" font-size="14">${fmtQ(es[0].kg)} kg</text>`:'';return}
+    const ks=es.map(e=>+e.kg),mn=Math.min(...ks)-0.5,mx=Math.max(...ks)+0.5,t0=Date.parse(es[0].date),t1=Date.parse(last.date)||t0+1,P=28;
+    const X=d=>P+(Date.parse(d)-t0)/Math.max(1,t1-t0)*(W-P-12),Y=k=>10+(mx-k)/(mx-mn)*(H-34);
+    const pts=es.map(e=>`${X(e.date).toFixed(1)},${Y(+e.kg).toFixed(1)}`).join(' ');
+    svg.innerHTML=`<g fill="var(--mut)" font-size="11">${[mx-0.5,(mx+mn)/2,mn+0.5].map(k=>`<text x="2" y="${Y(k)+4}">${fmtQ(Math.round(k*10)/10)}</text><line x1="${P}" x2="${W}" y1="${Y(k)}" y2="${Y(k)}" stroke="var(--line)"/>`).join('')}
+      <text x="${P}" y="${H-4}">${esc(es[0].date.slice(5).split('-').reverse().join('.'))}</text><text x="${W-4}" y="${H-4}" text-anchor="end">${esc(last.date.slice(5).split('-').reverse().join('.'))}</text></g>
+      <polyline points="${pts}" fill="none" stroke="var(--acc)" stroke-width="2.5" stroke-linejoin="round"/>${es.map(e=>`<circle cx="${X(e.date)}" cy="${Y(+e.kg)}" r="3" fill="var(--acc)"/>`).join('')}`};
+  draw();if(!svg._ro){svg._ro=new ResizeObserver(draw);svg._ro.observe(svg)}else svg._draw=draw}
+$('wAdd').onclick=()=>{const kg=Math.round(numv('wIn')*10)/10;if(!(kg>=25&&kg<=350))return toast('Greutate invalidă');const date=cur>today()?today():cur;
+  run(enqueue(()=>mutate('weights/main',b=>{const o=b||{};const es=(Array.isArray(o.entries)?o.entries:[]).filter(e=>e&&e.date!==date);es.push({date,kg});o.entries=es.sort((a,b)=>a.date.localeCompare(b.date)).slice(-1500);return o},c=>c&&(c.entries||[]).some(e=>e.date===date&&e.kg===kg))),'Greutate salvată: '+fmtQ(kg)+' kg');
+  if(settings.profile&&date===today())run(setS(s=>{if(s.profile)s.profile.weightKg=kg;return s},()=>true),null);$('wIn').value=''};
+/* ---------- habits (last 30 days) ---------- */
+function renderHabits(){const el=$('habits');if(!el)return;const t=today(),ds=[];for(let i=29;i>=0;i--)ds.push(addDays(t,-i));
+  const logged=ds.filter(d=>itemsOf(days[d]).length);if(logged.length<3){el.innerHTML='<li style="border:0"><div class="empty">Ai nevoie de cel puțin 3 zile înregistrate pentru analiză.</div></li>';return}
+  const mealOf=i=>MN[i.meal]?i.meal:mealFor(hourOf(i.t));const per={};let first=[],lastT=[],snacks=0,bf=0,water=[];
+  for(const d of logged){const its=dayItems(d);its.forEach(i=>{const m=mealOf(i);per[m]=(per[m]||0)+(+i.kcal||0)});if(its.some(i=>mealOf(i)==='mic-dejun'))bf++;snacks+=its.filter(i=>mealOf(i)==='gustare').length;
+    const hs=its.map(i=>{const x=new Date(i.t);return isNaN(x)?null:+new Intl.DateTimeFormat('en-GB',{timeZone:TZ,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(x).split(':').reduce((a,b,j)=>j?a+ +b/60:+b,0)}).filter(x=>x!=null);
+    if(hs.length){first.push(Math.min(...hs));lastT.push(Math.max(...hs))}if(+(days[d]||{}).water)water.push(+days[d].water)}
+  const avg=a=>a.reduce((x,y)=>x+y,0)/Math.max(1,a.length),hh=x=>{const m=Math.round(x*60);return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
+  const tot=Object.values(per).reduce((a,b)=>a+b,0)||1,top=Object.entries(per).sort((a,b)=>b[1]-a[1])[0];
+  const rows=[['Zile înregistrate',`${logged.length} din 30`],['Media pe zi',`${fmtN(avg(logged.map(d=>sum(itemsOf(days[d])))))} kcal`],['Mic dejun',`${Math.round(bf/logged.length*100)}% din zile`],
+    ['Prima masă (medie)',first.length?hh(avg(first)):'–'],['Ultima masă (medie)',lastT.length?hh(avg(lastT)):'–'],['Fereastra de mâncat',first.length?fmtQ(Math.round((avg(lastT)-avg(first))*10)/10)+' h':'–'],
+    ['Gustări pe zi',fmtQ(Math.round(snacks/logged.length*10)/10)],['Cele mai multe calorii',top?`${MN[top[0]]} (${Math.round(top[1]/tot*100)}%)`:'–'],['Apă (medie)',water.length?fmtN(avg(water))+' ml':'–'],
+    ['Posturi încheiate (30 zile)',String((fasting.sessions||[]).filter(s=>s.end>=addDays(t,-30)).length)]];
+  el.innerHTML=rows.map(([a,b])=>`<li><div class="it" style="grid-template-columns:minmax(0,1fr) auto;min-height:48px"><span class="n" style="align-self:center">${a}</span><span class="k num" style="grid-row:auto">${esc(b)}</span></div></li>`).join('')}
+/* ---------- reminders ---------- */
+const RM_DEF={on:true,water:false,times:{'mic-dejun':'09:00','pranz':'13:30','cina':'19:30'}};
+const rmCfg=()=>{const r=settings.reminders||{};return{...RM_DEF,...r,times:{...RM_DEF.times,...(r.times||{})}}};
+const hmNow=()=>new Intl.DateTimeFormat('en-GB',{timeZone:TZ,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date());
+function missingMeal(){if(cur!==today())return null;const r=rmCfg();if(!r.on)return null;const its=dayItems(cur),now=hmNow();
+  for(const[k]of MEALS){if(k==='gustare')continue;const t=r.times[k];if(!t)continue;const[h,m]=t.split(':').map(Number);const late=String(h+(m+30>=60?1:0)).padStart(2,'0')+':'+String((m+30)%60).padStart(2,'0');
+    if(now>=late&&!its.some(i=>(MN[i.meal]?i.meal:mealFor(hourOf(i.t)))===k))return k}return null}
+function renderRemind(){const el=$('remind');if(!el)return;const k=missingMeal();if(!k){el.hidden=true;return}el.hidden=false;el.innerHTML=`Ai uitat să înregistrezi <b>${MN[k].toLowerCase()}</b>? <button class="chip" id="rmAdd" style="min-height:44px;margin-left:6px">Adaugă</button>`}
+$('remind').addEventListener('click',e=>{if(e.target.closest('#rmAdd')){selMeal=missingMeal()||defMeal();openAdd()}});
+function notify(title,body,tag){try{if(!('Notification' in window)||Notification.permission!=='granted')return;const o={body,tag,icon:'icon-192.png',badge:'icon-192.png'};
+  if(navigator.serviceWorker&&navigator.serviceWorker.controller)navigator.serviceWorker.ready.then(r=>r.showNotification(title,o));else new Notification(title,o)}catch(e){}}
+setInterval(()=>{if(!WEB||!loaded)return;const r=rmCfg();if(!r.on&&!r.water)return;const now=hmNow(),d=today(),key='dc-nt-'+d;let done={};try{done=JSON.parse(localStorage.getItem(key)||'{}')}catch(e){}
+  const save=()=>{try{localStorage.setItem(key,JSON.stringify(done))}catch(e){}};
+  if(r.on)for(const[k,l]of MEALS){const t=r.times[k];if(!t||done[k]||now<t)continue;done[k]=1;save();if(!itemsOf(days[d]).some(i=>(MN[i.meal]?i.meal:mealFor(hourOf(i.t)))===k))notify(`${l}`,`Ai mâncat? Înregistrează ${l.toLowerCase()} în Daily Calories.`,'meal-'+k)}
+  if(r.water){const h=+now.slice(0,2);if(h>=9&&h<=21&&h%2===1&&!done['w'+h]){done['w'+h]=1;save();const w=+((days[d]||{}).water)||0,tg=+settings.waterTarget||2000;if(w<tg*(h-8)/13)notify('Apă','E timpul pentru un pahar de apă.','water')}}
+  renderRemind()},60000);
+/* ---------- meal plans & recipes (AI) ---------- */
+let plan=null;
+const planCard=(m,addKey)=>`<div class="pcard"><div class="ch"><b>${esc(m.name)}</b><span class="num">${fmtN(m.kcal)} kcal</span></div>
+  <p class="npv num" style="margin:2px 0 6px">${MN[m.meal]?esc(MN[m.meal])+' · ':''}${['c','f','p'].map(k=>mbadge(k)+' '+fmtQ(r1(m[k]))+' g').join(' &nbsp; ')}</p>
+  ${Array.isArray(m.ingredients)&&m.ingredients.length?`<p class="hint" style="margin:0"><b>Ingrediente:</b> ${m.ingredients.slice(0,12).map(i=>esc(typeof i==='string'?i:`${i.name||''} ${i.qty!=null?fmtQ(i.qty):''} ${i.unit||''}`.trim())).join(', ')}</p>`:''}
+  ${Array.isArray(m.steps)&&m.steps.length?`<details><summary class="hint" style="min-height:32px;cursor:pointer">Mod de preparare</summary><ol class="hint" style="margin:4px 0;padding-left:20px">${m.steps.slice(0,8).map(s=>`<li>${esc(s)}</li>`).join('')}</ol></details>`:''}
+  <button class="sb" data-pa="${addKey}" style="width:100%;margin-top:6px">+ Adaugă în jurnal (${esc(longDate(cur).split(',')[0])})</button></div>`;
+function normMeal(m){return m&&typeof m==='object'?{meal:MN[m.meal]?m.meal:'pranz',name:String(m.name||'Masă').slice(0,80),kcal:Math.max(0,Math.round(+m.kcal||0)),c:r1(m.c),f:r1(m.f),p:r1(m.p),
+  ingredients:Array.isArray(m.ingredients)?m.ingredients.slice(0,15):[],steps:Array.isArray(m.steps)?m.steps.map(String).slice(0,8):[]}:null}
+function renderPlan(){const o=$('plOut');if(!o)return;if(!plan||!Array.isArray(plan.days)||!plan.days.length){o.innerHTML='';return}
+  o.innerHTML=`<p class="hint">Plan creat ${esc(String(plan.created||'').slice(0,10).split('-').reverse().join('.'))} · țintă ${fmtN(plan.target)} kcal/zi</p>`+plan.days.map((d,di)=>`<details${di===0?' open':''} class="pday"><summary><b>Ziua ${di+1}</b> <span class="num hint" style="margin:0">${fmtN((d.meals||[]).reduce((a,m)=>a+(+m.kcal||0),0))} kcal</span></summary>${(d.meals||[]).map((m,mi)=>planCard(m,`p:${di}:${mi}`)).join('')}</details>`).join('')}
+function addPlanned(m){if(!m)return;const it={id:newId(),name:m.name,quantity:1,unit:'buc',portion:'1 porție',kcal:Math.round(+m.kcal||0),t:nowISO(),meal:m.meal,icon:guessIcon(m.name),ai:true};
+  if(['c','f','p'].some(k=>m[k]!=null))it.nutr={c:r1(m.c),f:r1(m.f),p:r1(m.p),fi:r1(m.fi)};const d=cur;run(addItem(d,it)).then(ok=>ok&&toast('Adăugat: '+m.name,'Anulează',()=>run(delItem(d,it.id),'Anulat')))}
+let rcLast=null;
+async function aiCall(btn,stateEl,prompt,big){if(!sample){stateEl.innerHTML='<p class="hint">Ai nevoie de un motor AI (Setări → Motoare AI).</p>';return null}
+  btn.disabled=true;const ctl=new AbortController();const t0=Date.now();stateEl.innerHTML=`<div class="spin"><i></i><span>Generez… <b class="num" id="aiSec">0 s</b></span><button class="sb" id="aiStop" style="margin-left:auto">Oprește</button></div>`;
+  $('aiStop').onclick=()=>ctl.abort();const tk=setInterval(()=>{const e=$('aiSec');if(e)e.textContent=Math.round((Date.now()-t0)/1000)+' s'},500);
+  try{const r=await sample.json(prompt,{signal:ctl.signal,modelTier:big?'default':'quick',long:true});stateEl.innerHTML='';return r}
+  catch(e){const c=e&&e.code;stateEl.innerHTML=c==='cancelled'?'':`<p class="hint">${c==='no_key'?'Conectează un motor AI în Setări → Motoare AI.':c==='rate_limited'?'Limită atinsă la furnizorul AI. Încearcă mai târziu.':'Nu a reușit: '+esc(String(e&&e.message||'eroare').slice(0,140))}</p>`;return null}
+  finally{clearInterval(tk);btn.disabled=false}}
+const plN=()=>+(($('plDays').querySelector('[aria-pressed=true]')||{}).dataset||{}).n||1;
+$('plDays').onclick=e=>{const b=e.target.closest('[data-n]');if(b)$('plDays').querySelectorAll('[data-n]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))};
+$('plGen').onclick=async()=>{const n=plN(),tg=+settings.dailyTarget||2000,pref=$('plPref').value.trim().slice(0,400);
+  const r=await aiCall($('plGen'),$('plState'),`Creează un plan de mese pentru ${n} ${n===1?'zi':'zile'}, pentru o persoană din România, cu aproximativ ${tg} kcal pe zi (±5%).
+Fiecare zi are 4 mese: mic-dejun, pranz, cina, gustare. Folosește alimente obișnuite în România, ușor de găsit, rețete simple.
+${pref?'Preferințe și restricții: """'+pref+'"""':''}
+Pentru fiecare masă: name (scurt, în română), meal (mic-dejun|pranz|cina|gustare), kcal (întreg), c, f, p (grame carbohidrați, grăsimi, proteine), ingredients (max 6 obiecte {name, qty, unit} cu unit g|ml|buc), steps (max 4 pași scurți).
+Răspunde DOAR cu JSON: {"days":[{"meals":[{"meal":"mic-dejun","name":"Omletă cu legume","kcal":420,"c":12,"f":28,"p":30,"ingredients":[{"name":"ouă","qty":3,"unit":"buc"}],"steps":["Bate ouăle."]}]}]}`,n>1);
+  if(!r)return;const ds=(Array.isArray(r.days)?r.days:[]).slice(0,7).map(d=>({meals:(Array.isArray(d&&d.meals)?d.meals:[]).map(normMeal).filter(Boolean).slice(0,6)})).filter(d=>d.meals.length);
+  if(!ds.length){$('plState').innerHTML='<p class="hint">Răspunsul nu a conținut un plan. Încearcă din nou.</p>';return}
+  plan={created:new Date().toISOString(),target:tg,pref,days:ds};renderPlan();run(enqueue(()=>mutate('plans/current',()=>JSON.parse(JSON.stringify(plan)),c=>!!c&&c.created===plan.created)),'Plan salvat')};
+$('rcGen').onclick=async()=>{const ing=$('rcIn').value.trim().slice(0,400);if(!ing)return toast('Scrie ce ingrediente ai');
+  const r=await aiCall($('rcGen'),$('rcOut'),`Propune o rețetă simplă, românească sau de zi cu zi, folosind în principal aceste ingrediente: """${ing}""". Poți adăuga doar condimente, ulei, sare.
+Dă valorile pentru O porție. Răspunde DOAR cu JSON: {"meal":"pranz","name":"...","kcal":0,"c":0,"f":0,"p":0,"servings":2,"ingredients":[{"name":"...","qty":0,"unit":"g"}],"steps":["..."]}`,false);
+  if(!r)return;rcLast=normMeal(r);if(!rcLast)return;$('rcOut').innerHTML=planCard(rcLast,'r')+(r.servings?`<p class="hint">Cantitățile sunt pentru ${esc(String(r.servings))} ${+r.servings===1?'porție':'porții'}; valorile sunt per porție.</p>`:'')};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-pa]');if(!b)return;const k=b.dataset.pa;if(k==='r')return addPlanned(rcLast);const[,di,mi]=k.split(':').map(Number);addPlanned(plan&&plan.days[di]&&plan.days[di].meals[mi])});
+$('qScan').hidden=!WEB;$('qScan').onclick=()=>{selMeal=defMeal();openScan()};
+$('plMicBox').innerHTML=micBtn('plMic');$('rcMicBox').innerHTML=micBtn('rcMic');
+listen(document.getElementById('plMic'),(t)=>{$('plPref').value=t});listen(document.getElementById('rcMic'),(t)=>{$('rcIn').value=t});
+/* ---------- settings: water target & reminders ---------- */
+function renderExtraSet(){if(document.activeElement!==$('wTarget'))$('wTarget').value=+settings.waterTarget||2000;const r=rmCfg();
+  if(!document.activeElement||!document.activeElement.closest('#rmBox')){$('rmOn').checked=!!r.on;$('rmW').checked=!!r.water;$('rmB').value=r.times['mic-dejun'];$('rmL').value=r.times.pranz;$('rmD').value=r.times.cina}
+  $('rmPerm').hidden=!WEB||!('Notification' in window)||Notification.permission==='granted';$('rmWebOnly').hidden=WEB}
+$('wTargetSave').onclick=()=>{const v=Math.round(numv('wTarget'));if(!(v>=500&&v<=6000))return toast('Între 500 și 6000 ml');run(setS(s=>{s.waterTarget=v;return s},s=>s.waterTarget===v),'Țintă apă: '+fmtN(v)+' ml')};
+$('rmSave').onclick=()=>{const r={on:$('rmOn').checked,water:$('rmW').checked,times:{'mic-dejun':$('rmB').value||'09:00',pranz:$('rmL').value||'13:30',cina:$('rmD').value||'19:30'}};
+  run(setS(s=>{s.reminders=r;return s},s=>JSON.stringify(s.reminders)===JSON.stringify(r)),'Mementouri salvate')};
+$('rmPerm').onclick=async()=>{try{const p=await Notification.requestPermission();toast(p==='granted'?'Notificări permise':'Notificările sunt blocate din setările telefonului');renderExtraSet();if(p==='granted')notify('Daily Calories','Notificările funcționează.','test')}catch(e){toast('Notificările nu sunt disponibile')}};
+
 /* ---------- start ---------- */
 render();
 const timer=setTimeout(()=>{if(!loaded){$('sync').textContent='Fără conexiune';$('banner').hidden=false;$('banner').textContent='Datele locale nu pot fi încărcate. Reîncarcă pagina.'}},10000);
@@ -999,6 +1239,9 @@ const timer=setTimeout(()=>{if(!loaded){$('sync').textContent='Fără conexiune'
   let gotD=false,gotS=false;const ready=()=>{if(gotD&&gotS){loaded=true;clearTimeout(timer);$('banner').hidden=true;$('sync').textContent='Salvat pe telefon'}};
   const err=e=>{$('sync').textContent='Eroare de sincronizare';$('banner').hidden=false;$('banner').textContent='Conexiunea cu baza de date s-a întrerupt ('+(e&&e.code||'eroare')+'). Reîncarcă pagina.'};
   db.collection('days').onSnapshot(s=>{const o={};s.docs.forEach(d=>{if(d.exists)o[d.id]=d.data()});days=o;if(!s.metadata.fromCache)gotD=true;ready();render()},err);
+  db.doc('weights/main').onSnapshot(s=>{const d=s.exists?s.data():null;weights=d&&Array.isArray(d.entries)?d.entries.filter(e=>e&&/^\d{4}-\d{2}-\d{2}$/.test(e.date)&&+e.kg>0):[];try{renderWeight()}catch(e){}},()=>{});
+  db.doc('fasting/main').onSnapshot(s=>{const d=s.exists?s.data():null;fasting={active:d&&d.active&&d.active.start?d.active:null,sessions:d&&Array.isArray(d.sessions)?d.sessions:[]};try{renderFast();renderHabits()}catch(e){}},()=>{});
+  db.doc('plans/current').onSnapshot(s=>{plan=s.exists?JSON.parse(JSON.stringify(s.data())):null;try{renderPlan()}catch(e){}},()=>{});
   db.doc('settings/main').onSnapshot(s=>{settings=normS(s.exists?JSON.parse(JSON.stringify(s.data())):null);if(!s.metadata.fromCache)gotS=true;ready();render()},err);
 })();
 }

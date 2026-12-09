@@ -1,7 +1,7 @@
 const { chromium, devices } = require('playwright');const fs=require('fs'),path=require('path');
 const OUT=require('path').resolve(__dirname,'..')+'/';const SP=(process.env.QA_ASSETS||__dirname)+'/';const H={'access-control-allow-origin':'*'};const R=[];const ok=(n,c,i='')=>R.push([c?'PASS':'FAIL',n,i]);
 (async()=>{const b=await chromium.launch();const errs=[];const ctx=await b.newContext({...devices['Pixel 7'],timezoneId:'Europe/Bucharest'});
-await ctx.addInitScript(()=>localStorage.setItem('dc-ai',JSON.stringify({active:'gemini',fallback:true,keys:{gemini:{key:'AIzaX',model:''}}})));
+await ctx.addInitScript(()=>{try{localStorage.setItem('dc-ai',JSON.stringify({active:'gemini',fallback:true,keys:{gemini:{key:'AIzaX',model:''}}}))}catch(e){}});
 await ctx.route('https://local.test/**',r=>{let p=new URL(r.request().url()).pathname.slice(1)||'index.html';const f=path.join(OUT,p);if(!fs.existsSync(f))return r.fulfill({status:404});r.fulfill({path:f})});
 await ctx.route('https://fonts.googleapis.com/**',r=>r.fulfill({body:''}));await ctx.route(/wiki|pollinations/,r=>r.abort());
 await ctx.route('https://generativelanguage.googleapis.com/**',r=>r.fulfill({headers:H,contentType:'application/json',body:JSON.stringify({candidates:[{content:{parts:[{text:JSON.stringify({items:[{name:'Morcov prăjit',quantity:150,unit:'g',kcal:225,c:18,f:15,p:2.3,fi:3.8,icon:'morcov'}]})}]}}]})}));

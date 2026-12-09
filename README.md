@@ -8,6 +8,14 @@ Aplicație pentru monitorizarea caloriilor zilnice, optimizată pentru telefon, 
 - Istoric pe zile, statistici pe 7 și 30 de zile și pe luni
 - Temă light/dark automată
 
+## Funcții (v3)
+
+- **Alimente:** 36 presetate cu porții de casă (bol, felie, lingură, pahar), favorite ★, recente, căutare vocală, **produse din magazin** (Open Food Facts) și **cod de bare** — versiunea web
+- **Poză / descriere → estimare AI** (Claude, ChatGPT, Gemini gratuit, OpenRouter), cu valori nutritive (carbohidrați, grăsimi, proteine, fibre)
+- **Apă** pe zi, **greutate** cu grafic și IMC, **post intermitent** cu cronometru, **obiceiuri** (ultimele 30 de zile)
+- **Țintă calculată** (Mifflin-St Jeor), **mementouri** pentru mese și apă, **plan de mese** și **rețete** generate de AI
+- Glisare între pagini, ferestre care urmăresc degetul, temă light/dark, offline
+
 ## Două versiuni
 
 | | Versiunea web (acest depozit, rădăcina) | Versiunea Claude (`claude-artifact/`) |

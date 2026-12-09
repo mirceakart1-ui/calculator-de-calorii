@@ -65,7 +65,10 @@ Cale: `days/<YYYY-MM-DD>`
 | `items[].pieceG` | number, opțional | Doar pentru `unit: "buc"`: greutatea estimată a unei bucăți, în grame (afișată discret: „1 buc ≈ 50 g”) |
 | `items[].fid` | string, opțional | ID-ul alimentului din listă (ex. `p-orez`), când înregistrarea vine din pictograme |
 | `items[].nutr` | obiect, opțional | Valori nutritive pentru porție, în grame: `{ "c": carbohidrați, "f": grăsimi, "p": proteine, "fi": fibre }` |
+| `items[].portion` | string, opțional | Porția de casă aleasă (ex: „2 felii”, „1 bol”); `quantity` rămâne în g/ml/buc |
 | `items[].ai` | boolean, opțional | `true` dacă valorile vin dintr-o estimare din poză/descriere și nu au fost corectate |
+
+Câmp opțional al zilei: `water` (number) — ml de apă băuți în acea zi.
 
 Totalul zilei = suma `items[].kcal`. O zi fără document = zi fără înregistrări. O zi cu `items: []` este tot o zi goală.
 
@@ -95,9 +98,40 @@ Cale: `settings/main`
 | `customFoods[].mac` | number[4], opțional | `[carbohidrați, grăsimi, proteine, fibre]` per 100 g / 100 ml (sau per bucată la `buc`) |
 | `customFoods[].photo` | string, opțional | ID-ul pozei reale a alimentului (înlocuiește pictograma). O intrare cu ID `p-...` poate conține doar câmpurile suprascrise, de ex. `{ "id": "p-orez", "photo": "…" }` |
 | `profile` | obiect, opțional | Date pentru calculul țintei: `{ sex: "m"|"f", age, heightCm, weightKg, activity (1.2–1.9), goal (kcal/zi: -500, -250, 0, 250) }` |
+| `favorites` | string[] | ID-urile alimentelor favorite (★) |
+| `waterTarget` | number, opțional | Ținta de apă pe zi, ml (implicit 2000) |
+| `fastGoal` | number, opțional | Durata postului ales, ore (12/14/16/18) |
+| `reminders` | obiect, opțional | `{ on, water, times: { "mic-dejun": "09:00", "pranz": "13:30", "cina": "19:30" } }` |
 | `hidden` | string[] | ID-uri de alimente (presetate sau personalizate) ascunse din listă |
 
 Documentul poate lipsi la început; aplicația îl tratează ca `{ dailyTarget: null, customFoods: [], hidden: [] }`.
+
+### `weights` — document `weights/main`
+
+```json
+{ "entries": [ { "date": "2026-12-10", "kg": 85.4 } ] }
+```
+O intrare pe zi (data în Europe/Bucharest); scrierea pentru aceeași zi înlocuiește valoarea.
+
+### `fasting` — document `fasting/main`
+
+```json
+{ "active": { "start": "2026-12-10T20:00:00+02:00", "goalH": 16 } , "sessions": [ { "start": "…", "end": "…", "goalH": 16 } ] }
+```
+`active` este `null` când nu ții post. Se păstrează ultimele 200 de sesiuni.
+
+### `plans` — document `plans/current`
+
+```json
+{ "created": "2026-12-10T…Z", "target": 1980, "pref": "fără porc",
+  "days": [ { "meals": [ { "meal": "mic-dejun", "name": "Omletă cu legume", "kcal": 420, "c": 12, "f": 28, "p": 30,
+                            "ingredients": [ { "name": "ouă", "qty": 3, "unit": "buc" } ], "steps": ["…"] } ] } ] }
+```
+Ultimul plan de mese generat.
+
+### Alimente din Open Food Facts (versiunea web)
+
+Produsele găsite online sau prin cod de bare se salvează în `customFoods` cu ID `off-<cod>`, plus `imgUrl` (poza produsului), `portions` (`[["1 pahar (150 g)", 150]]`) și `src: "off"`.
 
 ### Alimente presetate (în codul aplicației, nu în baza de date)
 

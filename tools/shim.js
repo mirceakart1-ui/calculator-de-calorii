@@ -126,14 +126,14 @@ async function ask(prompt,o={}){const c=cfg();const ord=o.only?[o.only]:order(c)
       if(stop)break}
   }
   throw err||{code:'no_key',message:'Niciun motor AI configurat'}}
-async function askOne(provider,key,model,prompt,{signal,images}={}){
+async function askOne(provider,key,model,prompt,{signal,images,long}={}){
   const c={provider,key};
   const imgs=[];for(const b of [].concat(images||[]))imgs.push({mt:b.type||'image/jpeg',data:await b64(b)});
   let r,j;
   try{
     if(c.provider==='anthropic'){
       r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal,headers:{'content-type':'application/json','x-api-key':c.key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-        body:JSON.stringify({model,max_tokens:1200,messages:[{role:'user',content:[...imgs.map(i=>({type:'image',source:{type:'base64',media_type:i.mt,data:i.data}})),{type:'text',text:prompt}]}]})});
+        body:JSON.stringify({model,max_tokens:long?8000:1200,messages:[{role:'user',content:[...imgs.map(i=>({type:'image',source:{type:'base64',media_type:i.mt,data:i.data}})),{type:'text',text:prompt}]}]})});
       j=await r.json().catch(()=>({}));if(r.ok)return(j.content||[]).filter(x=>x.type==='text').map(x=>x.text).join('\n');
     }else if(c.provider==='openai'){
       r=await fetch('https://api.openai.com/v1/responses',{method:'POST',signal,headers:{'content-type':'application/json','authorization':'Bearer '+c.key},
@@ -147,7 +147,7 @@ async function askOne(provider,key,model,prompt,{signal,images}={}){
     }else if(c.provider==='gemini'){
       const tk='dc-nothink-'+model,useT=!lsGet(tk);
       const call=t=>fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',signal,headers:{'content-type':'application/json','x-goog-api-key':c.key},
-        body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt},...imgs.map(i=>({inline_data:{mime_type:i.mt,data:i.data}}))]}],generationConfig:{responseMimeType:'application/json',maxOutputTokens:1500,...(t?{thinkingConfig:{thinkingLevel:'low'}}:{})}})});
+        body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt},...imgs.map(i=>({inline_data:{mime_type:i.mt,data:i.data}}))]}],generationConfig:{responseMimeType:'application/json',maxOutputTokens:long?8192:1500,...(t?{thinkingConfig:{thinkingLevel:'low'}}:{})}})});
       r=await call(useT);j=await r.json().catch(()=>({}));
       if(useT&&r.status===400&&/think/i.test(JSON.stringify(j))){lsSet(tk,'1');r=await call(false);j=await r.json().catch(()=>({}))}if(r.ok)return((j.candidates||[])[0]?.content?.parts||[]).map(p=>p.text||'').join('\n');
     }else throw{code:'no_key',message:'Furnizor necunoscut'};
