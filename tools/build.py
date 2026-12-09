@@ -47,7 +47,7 @@ rep('''    <h2>Despre date</h2>
     <h2>Instalare pe telefon</h2>
     <button class="btn s" id="instBtn" hidden>Instalează aplicația</button>
     <p class="hint"><b>Android (Chrome):</b> meniul ⋮ → „Instalează aplicația” sau „Adaugă pe ecranul de pornire”.<br><b>iPhone (Safari):</b> butonul Partajare → „Adaugă pe ecranul principal”.<br>După instalare, aplicația pornește și fără internet. Datele calendaristice folosesc fusul orar Europe/Bucharest.</p>''')
-rep('<div class="ver" id="ver">v2.13</div>', '<div class="ver" id="ver">v2.13 web</div>')
+rep('<div class="ver" id="ver">v2.14</div>', '<div class="ver" id="ver">v2.14 web</div>')
 rep("const foodPic=f=>svgI(f.icon||guessIcon(f.name))+(assetOk(f.photo)?phImg(f.photo):'');",
     "const foodPic=f=>svgI(f.icon||guessIcon(f.name))+(assetOk(f.photo)?phImg(f.photo):(window.DC&&DC.WK[f.id]&&DC.wkOn()?`<img data-wk=\"${f.id}\" alt=\"\">`:''));")
 rep("function picHTML(i){return svgI(i.icon||guessIcon(i.name))+(assetOk(i.photo)?phImg(i.photo):'')}",

@@ -64,6 +64,7 @@ Cale: `days/<YYYY-MM-DD>`
 | `items[].photo` | string, opțional | ID-ul pozei (asset al artifactului, 32 caractere). Se afișează de la `/_blob/<id>` |
 | `items[].pieceG` | number, opțional | Doar pentru `unit: "buc"`: greutatea estimată a unei bucăți, în grame (afișată discret: „1 buc ≈ 50 g”) |
 | `items[].fid` | string, opțional | ID-ul alimentului din listă (ex. `p-orez`), când înregistrarea vine din pictograme |
+| `items[].nutr` | obiect, opțional | Valori nutritive pentru porție, în grame: `{ "c": carbohidrați, "f": grăsimi, "p": proteine, "fi": fibre }` |
 | `items[].ai` | boolean, opțional | `true` dacă valorile vin dintr-o estimare din poză/descriere și nu au fost corectate |
 
 Totalul zilei = suma `items[].kcal`. O zi fără document = zi fără înregistrări. O zi cu `items: []` este tot o zi goală.
@@ -91,7 +92,9 @@ Cale: `settings/main`
 | `customFoods[].kcalPer100` | number | kcal per 100 g (`unit: "g"`), per 100 ml (`unit: "ml"`), sau **per bucată** (`unit: "buc"`) |
 | `customFoods[].unit` | string | Unitatea de bază: `g`, `ml` sau `buc` |
 | `customFoods[].icon` | string, opțional | ID-ul pictogramei |
+| `customFoods[].mac` | number[4], opțional | `[carbohidrați, grăsimi, proteine, fibre]` per 100 g / 100 ml (sau per bucată la `buc`) |
 | `customFoods[].photo` | string, opțional | ID-ul pozei reale a alimentului (înlocuiește pictograma). O intrare cu ID `p-...` poate conține doar câmpurile suprascrise, de ex. `{ "id": "p-orez", "photo": "…" }` |
+| `profile` | obiect, opțional | Date pentru calculul țintei: `{ sex: "m"|"f", age, heightCm, weightKg, activity (1.2–1.9), goal (kcal/zi: -500, -250, 0, 250) }` |
 | `hidden` | string[] | ID-uri de alimente (presetate sau personalizate) ascunse din listă |
 
 Documentul poate lipsi la început; aplicația îl tratează ca `{ dailyTarget: null, customFoods: [], hidden: [] }`.
