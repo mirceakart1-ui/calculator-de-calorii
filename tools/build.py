@@ -32,6 +32,11 @@ rep('''    <h2>Despre date</h2>
     <label class="chk"><input type="checkbox" id="aiFb"> Dacă motorul principal nu răspunde, încearcă automat celelalte</label>
     <button class="btn" id="aiSave" style="margin-top:12px">Salvează motoarele</button>
     <p class="hint" id="aiState" aria-live="polite"></p>
+    <h2>Poze alimente</h2>
+    <label class="chk"><input type="checkbox" id="wkOn"> Poze reale din Wikipedia în loc de iconițe</label>
+    <p class="hint">Fotografii libere de drepturi (Wikimedia Commons), descărcate o singură dată și păstrate pe telefon. Pozele tale (Alimente → Editează) au prioritate.</p>
+    <button class="btn s" id="wkCred" style="margin-top:8px">Vezi sursele și autorii pozelor</button>
+    <ul class="list" id="wkList" style="margin-top:8px"></ul>
     <h2>Copie de siguranță</h2>
     <p class="hint">Datele stau doar pe acest telefon, în browser. Fă periodic o copie și păstreaz-o (de ex. în Google Drive). Dacă ștergi datele browserului sau schimbi telefonul, le recuperezi cu Importă.</p>
     <label class="chk"><input type="checkbox" id="bkPh" checked> Include pozele</label>
@@ -41,7 +46,12 @@ rep('''    <h2>Despre date</h2>
     <h2>Instalare pe telefon</h2>
     <button class="btn s" id="instBtn" hidden>Instalează aplicația</button>
     <p class="hint"><b>Android (Chrome):</b> meniul ⋮ → „Instalează aplicația” sau „Adaugă pe ecranul de pornire”.<br><b>iPhone (Safari):</b> butonul Partajare → „Adaugă pe ecranul principal”.<br>După instalare, aplicația pornește și fără internet. Datele calendaristice folosesc fusul orar Europe/Bucharest.</p>''')
-rep('<div class="ver" id="ver">v2.7</div>', '<div class="ver" id="ver">v2.7 web</div>')
+rep('<div class="ver" id="ver">v2.8</div>', '<div class="ver" id="ver">v2.8 web</div>')
+rep("const foodPic=f=>svgI(f.icon||guessIcon(f.name))+(assetOk(f.photo)?phImg(f.photo):'');",
+    "const foodPic=f=>svgI(f.icon||guessIcon(f.name))+(assetOk(f.photo)?phImg(f.photo):(window.DC&&DC.WK[f.id]&&DC.wkOn()?`<img data-wk=\"${f.id}\" alt=\"\">`:''));")
+rep("function picHTML(i){return svgI(i.icon||guessIcon(i.name))+(assetOk(i.photo)?phImg(i.photo):'')}",
+    "function picHTML(i){return svgI(i.icon||guessIcon(i.name))+(assetOk(i.photo)?phImg(i.photo):(i.fid&&window.DC&&DC.WK[i.fid]&&DC.wkOn()?(()=>{const f=foods().find(x=>x.id===i.fid);return f&&assetOk(f.photo)?phImg(f.photo):`<img data-wk=\"${i.fid}\" alt=\"\">`})():''))}")
+rep("${assetOk(f.photo)?`<span class=\"tph\">${foodPic(f)}</span>`:svgI(f.icon||guessIcon(f.name))}","<span class=\"tph\">${foodPic(f)}</span>")
 # status texts
 rep("$('sync').textContent='Sincronizat'", "$('sync').textContent='Salvat pe telefon'")
 rep("'Datele nu pot fi încărcate încă. Verifică conexiunea și că ești autentificat în Claude.'", "'Datele locale nu pot fi încărcate. Reîncarcă pagina.'")

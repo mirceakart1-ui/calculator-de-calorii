@@ -108,7 +108,7 @@ textarea.inp{padding:12px 14px;min-height:76px;resize:vertical}
 .photo{border-radius:18px;overflow:hidden;background:var(--card);margin:6px 0 10px;aspect-ratio:4/3;display:grid;place-items:center}
 .photo img{width:100%;height:100%;object-fit:cover}
 .photo[hidden]{display:none}
-.tph{position:relative;width:100%;height:56px;border-radius:12px;overflow:hidden;display:grid;place-items:center}.tph img,.fr .ic img,.ph64 img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.tph{position:relative;width:100%;height:72px;border-radius:12px;overflow:hidden;display:grid;place-items:center}.tph img,.fr .ic img,.ph64 img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .fr .ic{position:relative;overflow:hidden}.ph64{position:relative;width:64px;height:64px;border-radius:16px;overflow:hidden;flex:none;display:grid;place-items:center;background:var(--tile)}.ph64 svg{width:52px!important;height:52px!important}
 .ver{position:absolute;top:max(2px,env(safe-area-inset-top));left:6px;font-size:10px;line-height:1;color:var(--mut);opacity:.55;pointer-events:none;font-variant-numeric:tabular-nums}
 main{position:relative}
@@ -145,7 +145,7 @@ main{position:relative}
 </head>
 <body>
 <main>
-  <div class="ver" id="ver">v2.7</div>
+  <div class="ver" id="ver">v2.8</div>
   <div class="top"><h1>Daily Calories</h1><span class="status" id="sync">Se conectează…</span></div>
   <div class="banner" id="banner" hidden></div>
 
@@ -484,7 +484,7 @@ function addForm(food){
   $('fCancel').onclick=openAdd;
   $('fOk').onclick=async()=>{const name=food?food.name:$('fName').value.trim(),qty=numv('fQty'),unit=$('fUnit').value,kcal=Math.round(numv('fKcal'));
     if(!name)return toast('Scrie numele alimentului');if(!(qty>0))return toast('Cantitatea trebuie să fie mai mare decât 0');if(!(kcal>=0))return toast('Introdu caloriile');
-    const item={id:newId(),name,quantity:qty,unit,kcal,t:nowISO(),meal:selMeal,icon};if(food&&unit==='buc'&&food.pieceG)item.pieceG=food.pieceG;const d=cur;$('fOk').disabled=true;
+    const item={id:newId(),name,quantity:qty,unit,kcal,t:nowISO(),meal:selMeal,icon};if(food)item.fid=food.id;if(food&&unit==='buc'&&food.pieceG)item.pieceG=food.pieceG;const d=cur;$('fOk').disabled=true;
     const saveCustom=!food&&$('fSave').checked?numv('fPer'):NaN;const ph=photo;const useAsFood=!!(food&&$('fUse')&&$('fUse').checked);
     closeSheet();
     if(saveCustom>=0){const fu=unit==='kg'?'g':unit==='L'?'ml':unit;const nf={id:'c-'+newId(),name,kcalPer100:saveCustom,unit:fu,icon};

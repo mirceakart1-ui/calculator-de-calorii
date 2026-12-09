@@ -36,7 +36,32 @@ const assets={async upload(blob){await ready;const id=rid();if(idb)await tx('pho
 const urls=new Map();
 async function hydrate(img){const id=img.dataset.pid;if(!id||img.dataset.h)return;img.dataset.h='1';
   let u=urls.get(id);if(!u){const b=await assets.get(id).catch(()=>null);if(!b){img.remove();return}u=URL.createObjectURL(b);urls.set(id,u)}img.src=u}
-new MutationObserver(()=>document.querySelectorAll('img[data-pid]:not([data-h])').forEach(hydrate)).observe(document.documentElement,{childList:true,subtree:true});
+new MutationObserver(()=>{document.querySelectorAll('img[data-pid]:not([data-h])').forEach(hydrate);document.querySelectorAll('img[data-wk]:not([data-h])').forEach(img=>wkHydrate(img))}).observe(document.documentElement,{childList:true,subtree:true});
+
+
+/* ---------- real food photos from Wikipedia / Wikimedia Commons ---------- */
+const WK={'p-pui':['Chicken_as_food'],'p-orez':['Cooked_rice','Rice'],'p-cartofi':['Boiled_potatoes','Potato'],'p-paste':['Pasta'],'p-oua':['Boiled_egg','Egg_as_food'],
+ 'p-paine':['White_bread','Bread'],'p-lapte':['Milk'],'p-iaurt':['Yogurt'],'p-branza':['Telemea','Feta'],'p-mere':['Apple'],'p-pere':['Pear'],'p-banane':['Banana'],
+ 'p-legume':['Vegetable'],'p-fructe':['Fruit'],'p-ulei':['Olive_oil'],'p-ovaz':['Rolled_oats','Oatmeal'],'p-porc':['Pork_chop','Pork'],'p-vita':['Steak','Beef'],
+ 'p-peste':['Salmon_as_food','Salmon'],'p-rosii':['Tomato'],'p-castraveti':['Cucumber'],'p-morcovi':['Carrot'],'p-salata':['Lettuce'],'p-ciorba':['Ciorbă','Sour_soup'],
+ 'p-mamaliga':['Mămăligă','Polenta'],'p-fasole':['Kidney_bean'],'p-pizza':['Pizza'],'p-struguri':['Grape'],'p-portocale':['Orange_(fruit)'],'p-nuci':['Walnut'],
+ 'p-ciocolata':['Milk_chocolate','Chocolate'],'p-inghetata':['Ice_cream'],'p-cafea':['Coffee'],'p-suc':['Orange_juice'],'p-bere':['Beer'],'p-vin':['Red_wine','Wine']};
+const wkOn=()=>lsGet('dc-wk-off')!=='1';
+function wkCache(){try{return JSON.parse(localStorage.getItem('dc-wk')||'{}')}catch(e){return{}}}
+const wkPend={};
+function wkResolve(id){if(wkPend[id])return wkPend[id];
+  wkPend[id]=(async()=>{const c=wkCache();if(c[id]&&c[id].u&&Date.now()-(c[id].t||0)<30*864e5)return c[id];
+    for(const title of WK[id]||[]){try{const r=await fetch('https://en.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(title));if(!r.ok)continue;const j=await r.json();
+      const th=j.thumbnail&&j.thumbnail.source;if(!th)continue;const orig=(j.originalimage&&j.originalimage.source)||th;const file=decodeURIComponent(orig.split('/').pop()).replace(/^\d+px-/,'');
+      const v={u:th,file,page:(j.content_urls&&j.content_urls.desktop&&j.content_urls.desktop.page)||('https://en.wikipedia.org/wiki/'+title),title:j.title,t:Date.now()};
+      const c2=wkCache();c2[id]=v;lsSet('dc-wk',JSON.stringify(c2));return v}catch(e){}}
+    return null})();return wkPend[id]}
+async function wkHydrate(img){const id=img.dataset.wk;if(!id||img.dataset.h)return;img.dataset.h='1';if(!wkOn()||!WK[id]){img.remove();return}
+  const v=await wkResolve(id);if(!v){img.remove();return}img.onerror=()=>{img.remove();wkPend[id]=null;const c=wkCache();delete c[id];lsSet('dc-wk',JSON.stringify(c))};img.referrerPolicy='no-referrer';img.src=v.u}
+async function wkCredits(){const c=wkCache();const out=[];for(const id of Object.keys(WK)){const v=c[id]||await wkResolve(id);if(!v)continue;let author='',lic='';
+  try{const r=await fetch('https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&prop=imageinfo&iiprop=extmetadata&titles='+encodeURIComponent('File:'+v.file));const j=await r.json();
+    const pg=Object.values((j.query||{}).pages||{})[0]||{};const m=((pg.imageinfo||[])[0]||{}).extmetadata||{};author=String((m.Artist||{}).value||'').replace(/<[^>]*>/g,'').trim();lic=String((m.LicenseShortName||{}).value||'').trim()}catch(e){}
+  out.push({id,file:v.file,author,lic,url:'https://commons.wikimedia.org/wiki/File:'+encodeURIComponent(v.file)})}return out}
 
 /* ---------- AI engines ---------- */
 const PROV={
@@ -112,6 +137,6 @@ async function askOne(provider,key,model,prompt,{signal,images}={}){
 const sample=async(p,o)=>({text:await ask(p,o),truncated:false});
 sample.json=async(p,o)=>{const r=parseJSON(await ask(p,o));if(r&&typeof r==='object'&&!Array.isArray(r)&&last){const n=String(r.note||'').replace(/[.\s]+$/,'');r.note=(n?n+' ':'')+'(motor: '+PROV[last].name+')'}return r};
 sample.limits=async()=>({maxPromptBytes:262144,images:{maxCount:4,maxInputBytes:20e6,mediaTypes:['image/jpeg','image/png','image/webp']}});
-window.DC={db,assets,ready,idbOk:()=>idbOk,cfg,saveCfg,PROV,ask,order,lastProvider:()=>last,parseJSON,mem:()=>mem,putDoc};
+window.DC={WK,wkOn,wkCredits,db,assets,ready,idbOk:()=>idbOk,cfg,saveCfg,PROV,ask,order,lastProvider:()=>last,parseJSON,mem:()=>mem,putDoc};
 window.claude={use:async n=>{await ready;return n==='db'?db:n==='assets'?assets:n==='sample'?sample:null}};
 })();

@@ -115,7 +115,7 @@ textarea.inp{padding:12px 14px;min-height:76px;resize:vertical}
 .photo{border-radius:18px;overflow:hidden;background:var(--card);margin:6px 0 10px;aspect-ratio:4/3;display:grid;place-items:center}
 .photo img{width:100%;height:100%;object-fit:cover}
 .photo[hidden]{display:none}
-.tph{position:relative;width:100%;height:56px;border-radius:12px;overflow:hidden;display:grid;place-items:center}.tph img,.fr .ic img,.ph64 img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.tph{position:relative;width:100%;height:72px;border-radius:12px;overflow:hidden;display:grid;place-items:center}.tph img,.fr .ic img,.ph64 img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .fr .ic{position:relative;overflow:hidden}.ph64{position:relative;width:64px;height:64px;border-radius:16px;overflow:hidden;flex:none;display:grid;place-items:center;background:var(--tile)}.ph64 svg{width:52px!important;height:52px!important}
 .ver{position:absolute;top:max(2px,env(safe-area-inset-top));left:6px;font-size:10px;line-height:1;color:var(--mut);opacity:.55;pointer-events:none;font-variant-numeric:tabular-nums}
 main{position:relative}
@@ -152,7 +152,7 @@ main{position:relative}
 </head>
 <body>
 <main>
-  <div class="ver" id="ver">v2.7 web</div>
+  <div class="ver" id="ver">v2.8 web</div>
   <div class="top"><h1>Daily Calories</h1><span class="status" id="sync">Se încarcă…</span></div>
   <div class="banner" id="banner" hidden></div>
 
@@ -212,6 +212,11 @@ main{position:relative}
     <label class="chk"><input type="checkbox" id="aiFb"> Dacă motorul principal nu răspunde, încearcă automat celelalte</label>
     <button class="btn" id="aiSave" style="margin-top:12px">Salvează motoarele</button>
     <p class="hint" id="aiState" aria-live="polite"></p>
+    <h2>Poze alimente</h2>
+    <label class="chk"><input type="checkbox" id="wkOn"> Poze reale din Wikipedia în loc de iconițe</label>
+    <p class="hint">Fotografii libere de drepturi (Wikimedia Commons), descărcate o singură dată și păstrate pe telefon. Pozele tale (Alimente → Editează) au prioritate.</p>
+    <button class="btn s" id="wkCred" style="margin-top:8px">Vezi sursele și autorii pozelor</button>
+    <ul class="list" id="wkList" style="margin-top:8px"></ul>
     <h2>Copie de siguranță</h2>
     <p class="hint">Datele stau doar pe acest telefon, în browser. Fă periodic o copie și păstreaz-o (de ex. în Google Drive). Dacă ștergi datele browserului sau schimbi telefonul, le recuperezi cu Importă.</p>
     <label class="chk"><input type="checkbox" id="bkPh" checked> Include pozele</label>
@@ -279,7 +284,32 @@ const assets={async upload(blob){await ready;const id=rid();if(idb)await tx('pho
 const urls=new Map();
 async function hydrate(img){const id=img.dataset.pid;if(!id||img.dataset.h)return;img.dataset.h='1';
   let u=urls.get(id);if(!u){const b=await assets.get(id).catch(()=>null);if(!b){img.remove();return}u=URL.createObjectURL(b);urls.set(id,u)}img.src=u}
-new MutationObserver(()=>document.querySelectorAll('img[data-pid]:not([data-h])').forEach(hydrate)).observe(document.documentElement,{childList:true,subtree:true});
+new MutationObserver(()=>{document.querySelectorAll('img[data-pid]:not([data-h])').forEach(hydrate);document.querySelectorAll('img[data-wk]:not([data-h])').forEach(img=>wkHydrate(img))}).observe(document.documentElement,{childList:true,subtree:true});
+
+
+/* ---------- real food photos from Wikipedia / Wikimedia Commons ---------- */
+const WK={'p-pui':['Chicken_as_food'],'p-orez':['Cooked_rice','Rice'],'p-cartofi':['Boiled_potatoes','Potato'],'p-paste':['Pasta'],'p-oua':['Boiled_egg','Egg_as_food'],
+ 'p-paine':['White_bread','Bread'],'p-lapte':['Milk'],'p-iaurt':['Yogurt'],'p-branza':['Telemea','Feta'],'p-mere':['Apple'],'p-pere':['Pear'],'p-banane':['Banana'],
+ 'p-legume':['Vegetable'],'p-fructe':['Fruit'],'p-ulei':['Olive_oil'],'p-ovaz':['Rolled_oats','Oatmeal'],'p-porc':['Pork_chop','Pork'],'p-vita':['Steak','Beef'],
+ 'p-peste':['Salmon_as_food','Salmon'],'p-rosii':['Tomato'],'p-castraveti':['Cucumber'],'p-morcovi':['Carrot'],'p-salata':['Lettuce'],'p-ciorba':['Ciorbă','Sour_soup'],
+ 'p-mamaliga':['Mămăligă','Polenta'],'p-fasole':['Kidney_bean'],'p-pizza':['Pizza'],'p-struguri':['Grape'],'p-portocale':['Orange_(fruit)'],'p-nuci':['Walnut'],
+ 'p-ciocolata':['Milk_chocolate','Chocolate'],'p-inghetata':['Ice_cream'],'p-cafea':['Coffee'],'p-suc':['Orange_juice'],'p-bere':['Beer'],'p-vin':['Red_wine','Wine']};
+const wkOn=()=>lsGet('dc-wk-off')!=='1';
+function wkCache(){try{return JSON.parse(localStorage.getItem('dc-wk')||'{}')}catch(e){return{}}}
+const wkPend={};
+function wkResolve(id){if(wkPend[id])return wkPend[id];
+  wkPend[id]=(async()=>{const c=wkCache();if(c[id]&&c[id].u&&Date.now()-(c[id].t||0)<30*864e5)return c[id];
+    for(const title of WK[id]||[]){try{const r=await fetch('https://en.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(title));if(!r.ok)continue;const j=await r.json();
+      const th=j.thumbnail&&j.thumbnail.source;if(!th)continue;const orig=(j.originalimage&&j.originalimage.source)||th;const file=decodeURIComponent(orig.split('/').pop()).replace(/^\d+px-/,'');
+      const v={u:th,file,page:(j.content_urls&&j.content_urls.desktop&&j.content_urls.desktop.page)||('https://en.wikipedia.org/wiki/'+title),title:j.title,t:Date.now()};
+      const c2=wkCache();c2[id]=v;lsSet('dc-wk',JSON.stringify(c2));return v}catch(e){}}
+    return null})();return wkPend[id]}
+async function wkHydrate(img){const id=img.dataset.wk;if(!id||img.dataset.h)return;img.dataset.h='1';if(!wkOn()||!WK[id]){img.remove();return}
+  const v=await wkResolve(id);if(!v){img.remove();return}img.onerror=()=>{img.remove();wkPend[id]=null;const c=wkCache();delete c[id];lsSet('dc-wk',JSON.stringify(c))};img.referrerPolicy='no-referrer';img.src=v.u}
+async function wkCredits(){const c=wkCache();const out=[];for(const id of Object.keys(WK)){const v=c[id]||await wkResolve(id);if(!v)continue;let author='',lic='';
+  try{const r=await fetch('https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&prop=imageinfo&iiprop=extmetadata&titles='+encodeURIComponent('File:'+v.file));const j=await r.json();
+    const pg=Object.values((j.query||{}).pages||{})[0]||{};const m=((pg.imageinfo||[])[0]||{}).extmetadata||{};author=String((m.Artist||{}).value||'').replace(/<[^>]*>/g,'').trim();lic=String((m.LicenseShortName||{}).value||'').trim()}catch(e){}
+  out.push({id,file:v.file,author,lic,url:'https://commons.wikimedia.org/wiki/File:'+encodeURIComponent(v.file)})}return out}
 
 /* ---------- AI engines ---------- */
 const PROV={
@@ -355,7 +385,7 @@ async function askOne(provider,key,model,prompt,{signal,images}={}){
 const sample=async(p,o)=>({text:await ask(p,o),truncated:false});
 sample.json=async(p,o)=>{const r=parseJSON(await ask(p,o));if(r&&typeof r==='object'&&!Array.isArray(r)&&last){const n=String(r.note||'').replace(/[.\s]+$/,'');r.note=(n?n+' ':'')+'(motor: '+PROV[last].name+')'}return r};
 sample.limits=async()=>({maxPromptBytes:262144,images:{maxCount:4,maxInputBytes:20e6,mediaTypes:['image/jpeg','image/png','image/webp']}});
-window.DC={db,assets,ready,idbOk:()=>idbOk,cfg,saveCfg,PROV,ask,order,lastProvider:()=>last,parseJSON,mem:()=>mem,putDoc};
+window.DC={WK,wkOn,wkCredits,db,assets,ready,idbOk:()=>idbOk,cfg,saveCfg,PROV,ask,order,lastProvider:()=>last,parseJSON,mem:()=>mem,putDoc};
 window.claude={use:async n=>{await ready;return n==='db'?db:n==='assets'?assets:n==='sample'?sample:null}};
 })();
 
@@ -441,7 +471,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const assetOk=id=>typeof id==='string'&&/^[A-Za-z0-9_-]{8,64}$/.test(id);
 const phImg=(id,alt='')=>`<img data-pid="${id}" alt="${esc(alt)}">`;
-const foodPic=f=>svgI(f.icon||guessIcon(f.name))+(assetOk(f.photo)?phImg(f.photo):'');
+const foodPic=f=>svgI(f.icon||guessIcon(f.name))+(assetOk(f.photo)?phImg(f.photo):(window.DC&&DC.WK[f.id]&&DC.wkOn()?`<img data-wk="${f.id}" alt="">`:''));
 
 function today(){return new Intl.DateTimeFormat('en-CA',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())}
 function addDays(ds,n){const[y,m,d]=ds.split('-').map(Number);return new Date(Date.UTC(y,m-1,d+n)).toISOString().slice(0,10)}
@@ -502,7 +532,7 @@ function guessIcon(name){const n=norm(name);const pairs=[['pui','pui'],['orez','
 /* ---------- render ---------- */
 function dayItems(d){return itemsOf(days[d]).slice().sort((a,b)=>String(a.t).localeCompare(String(b.t)))}
 const sum=arr=>arr.reduce((s,i)=>s+(+i.kcal||0),0);
-function picHTML(i){return svgI(i.icon||guessIcon(i.name))+(assetOk(i.photo)?phImg(i.photo):'')}
+function picHTML(i){return svgI(i.icon||guessIcon(i.name))+(assetOk(i.photo)?phImg(i.photo):(i.fid&&window.DC&&DC.WK[i.fid]&&DC.wkOn()?(()=>{const f=foods().find(x=>x.id===i.fid);return f&&assetOk(f.photo)?phImg(f.photo):`<img data-wk="${i.fid}" alt="">`})():''))}
 function renderDay(){
   const t=today();$('dTitle').textContent=cur===t?'Azi':cur===addDays(t,-1)?'Ieri':cur===addDays(t,1)?'Mâine':longDate(cur).split(',')[0];
   $('dSub').textContent=longDate(cur).replace(/^[^,]+,\s*/,'');$('dPick').value=cur;
@@ -585,7 +615,7 @@ function openAdd(){
   $('sheet').querySelector('h3').textContent='Adaugă — '+longDate(cur).replace(/ \d{4}$/,'');
   bindMeal('mc');
   const draw=()=>{const qq=norm($('aSearch').value.trim()),h=hiddenSet();const fs=foods().filter(f=>!h.has(f.id)&&(!qq||norm(f.name).includes(qq)));
-    $('aGrid').innerHTML=fs.map(f=>`<button class="tl" data-f="${esc(f.id)}">${assetOk(f.photo)?`<span class="tph">${foodPic(f)}</span>`:svgI(f.icon||guessIcon(f.name))}<b>${esc(f.name.replace(/\s*\(.*\)$/,''))}</b><span class="num">${fmtN(f.kcalPer100)} kcal/${f.unit==='buc'?'buc':'100 '+f.unit}</span></button>`).join('')||'<div class="empty" style="grid-column:1/-1">Niciun rezultat. Folosește introducerea manuală sau descrierea.</div>'};
+    $('aGrid').innerHTML=fs.map(f=>`<button class="tl" data-f="${esc(f.id)}"><span class="tph">${foodPic(f)}</span><b>${esc(f.name.replace(/\s*\(.*\)$/,''))}</b><span class="num">${fmtN(f.kcalPer100)} kcal/${f.unit==='buc'?'buc':'100 '+f.unit}</span></button>`).join('')||'<div class="empty" style="grid-column:1/-1">Niciun rezultat. Folosește introducerea manuală sau descrierea.</div>'};
   draw();$('aSearch').oninput=draw;
   $('aGrid').onclick=e=>{const b=e.target.closest('[data-f]');if(b)addForm(foods().find(f=>f.id===b.dataset.f))};
   $('aManual').onclick=()=>addForm(null);
@@ -626,7 +656,7 @@ function addForm(food){
   $('fCancel').onclick=openAdd;
   $('fOk').onclick=async()=>{const name=food?food.name:$('fName').value.trim(),qty=numv('fQty'),unit=$('fUnit').value,kcal=Math.round(numv('fKcal'));
     if(!name)return toast('Scrie numele alimentului');if(!(qty>0))return toast('Cantitatea trebuie să fie mai mare decât 0');if(!(kcal>=0))return toast('Introdu caloriile');
-    const item={id:newId(),name,quantity:qty,unit,kcal,t:nowISO(),meal:selMeal,icon};if(food&&unit==='buc'&&food.pieceG)item.pieceG=food.pieceG;const d=cur;$('fOk').disabled=true;
+    const item={id:newId(),name,quantity:qty,unit,kcal,t:nowISO(),meal:selMeal,icon};if(food)item.fid=food.id;if(food&&unit==='buc'&&food.pieceG)item.pieceG=food.pieceG;const d=cur;$('fOk').disabled=true;
     const saveCustom=!food&&$('fSave').checked?numv('fPer'):NaN;const ph=photo;const useAsFood=!!(food&&$('fUse')&&$('fUse').checked);
     closeSheet();
     if(saveCustom>=0){const fu=unit==='kg'?'g':unit==='L'?'ml':unit;const nf={id:'c-'+newId(),name,kcalPer100:saveCustom,unit:fu,icon};
@@ -890,6 +920,13 @@ async function orLogin(){const a=new Uint8Array(48);crypto.getRandomValues(a);co
     const c=D.cfg();c.keys.openrouter={key:j.key,model:(c.keys.openrouter||{}).model||''};if(!D.order(c).length||!c.active)c.active='openrouter';D.saveCfg(c);
     localStorage.removeItem('dc-or');document.querySelector('.tabs [data-v="set"]').click();say('Conectat la OpenRouter. Cheia a fost salvată automat.')}
   catch(e){say('Conectarea OpenRouter a eșuat: '+String(e.message||e).slice(0,120))}})();
+/* real photos */
+const lsS=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
+$('wkOn').checked=D.wkOn();
+$('wkOn').onchange=()=>{lsS('dc-wk-off',$('wkOn').checked?null:'1');say($('wkOn').checked?'Poze reale activate':'Revin la iconițe');setTimeout(()=>location.reload(),600)};
+$('wkCred').onclick=async()=>{$('wkCred').disabled=true;$('wkList').innerHTML='<li class="hint" style="border:0">Se încarcă sursele…</li>';
+  try{const cr=await D.wkCredits();$('wkList').innerHTML=cr.length?cr.map(c=>`<li style="padding:6px 2px"><a href="${esc(c.url)}" target="_blank" rel="noopener" style="color:var(--ink);font-weight:600">${esc(c.file.replace(/_/g,' '))}</a><div class="hint" style="margin:0">${esc(c.author||'autor necunoscut')}${c.lic?' · '+esc(c.lic):''} · Wikimedia Commons</div></li>`).join(''):'<li class="hint" style="border:0">Nicio poză încărcată încă (necesită internet).</li>'}
+  catch(e){$('wkList').innerHTML='<li class="hint" style="border:0">Nu s-au putut încărca sursele.</li>'}finally{$('wkCred').disabled=false}};
 /* backup */
 const toDataURL=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(b)});
 async function info(){await D.ready;const m=D.mem();const days=[...m.keys()].filter(k=>k.startsWith('days/'));let items=0;days.forEach(k=>items+=((m.get(k)||{}).items||[]).length);

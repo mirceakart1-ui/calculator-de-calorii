@@ -63,6 +63,7 @@ Cale: `days/<YYYY-MM-DD>`
 | `items[].icon` | string, opțional | ID-ul pictogramei (lista mai jos). Dacă lipsește, se ghicește din nume |
 | `items[].photo` | string, opțional | ID-ul pozei (asset al artifactului, 32 caractere). Se afișează de la `/_blob/<id>` |
 | `items[].pieceG` | number, opțional | Doar pentru `unit: "buc"`: greutatea estimată a unei bucăți, în grame (afișată discret: „1 buc ≈ 50 g”) |
+| `items[].fid` | string, opțional | ID-ul alimentului din listă (ex. `p-orez`), când înregistrarea vine din pictograme |
 | `items[].ai` | boolean, opțional | `true` dacă valorile vin dintr-o estimare din poză/descriere și nu au fost corectate |
 
 Totalul zilei = suma `items[].kcal`. O zi fără document = zi fără înregistrări. O zi cu `items: []` este tot o zi goală.

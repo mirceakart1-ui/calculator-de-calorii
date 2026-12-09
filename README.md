@@ -50,6 +50,10 @@ Activ la: https://mirceakart1-ui.github.io/calculator-de-calorii/
 
 Cheia se salvează doar în browserul telefonului și se trimite direct furnizorului ales. Abonamentele Claude Pro, ChatGPT Plus sau Gemini Advanced nu dau acces API: cheia API se plătește separat, după utilizare (Gemini are și un nivel gratuit). Modelul se poate schimba în câmpul „Model”.
 
+## Poze reale
+
+În versiunea web, alimentele presetate folosesc fotografii libere de drepturi de pe Wikipedia / Wikimedia Commons (descărcate la prima folosire și păstrate pe telefon). Autorii și licențele: Setări → Poze alimente → „Vezi sursele și autorii pozelor”. Se pot opri din același loc. Pozele proprii (Alimente → Editează) au prioritate.
+
 ## Structură
 
 - `index.html`, `manifest.webmanifest`, `sw.js`, iconițe — versiunea web
