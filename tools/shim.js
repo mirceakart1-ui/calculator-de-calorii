@@ -40,9 +40,12 @@ new MutationObserver(()=>document.querySelectorAll('img[data-pid]:not([data-h])'
 
 /* ---------- AI engines ---------- */
 const PROV={
-  anthropic:{name:'Claude (Anthropic)',model:'claude-haiku-5-5',keyUrl:'https://console.anthropic.com/settings/keys'},
-  openai:{name:'ChatGPT (OpenAI)',model:'gpt-6-luna',keyUrl:'https://platform.openai.com/api-keys'},
-  gemini:{name:'Gemini (Google)',model:'gemini-3.6-flash',keyUrl:'https://aistudio.google.com/apikey'}};
+  gemini:{name:'Gemini (Google)',model:'gemini-3.6-flash',keyUrl:'https://aistudio.google.com/apikey',re:/^AIza[0-9A-Za-z_-]{20,}$/,
+    how:'Intră cu contul Google → apasă „Create API key” → apasă iconița de copiere. Cheia începe cu AIza. Are nivel gratuit.'},
+  anthropic:{name:'Claude (Anthropic)',model:'claude-haiku-5-5',keyUrl:'https://console.anthropic.com/settings/keys',re:/^sk-ant-[0-9A-Za-z_-]{20,}$/,
+    how:'Intră în cont → „Create Key” → dă-i un nume → copiază cheia. Începe cu sk-ant-. Ai nevoie de credit la Billing (separat de abonamentul Claude).'},
+  openai:{name:'ChatGPT (OpenAI)',model:'gpt-6-luna',keyUrl:'https://platform.openai.com/api-keys',re:/^sk-(?!ant-)[0-9A-Za-z_-]{20,}$/,
+    how:'Intră în cont → „Create new secret key” → copiază cheia. Începe cu sk-. Ai nevoie de credit la Billing (separat de ChatGPT Plus).'}};
 function cfg(){let c={};try{c=JSON.parse(localStorage.getItem('dc-ai')||'{}')||{}}catch(e){}
   if(c.provider&&!c.keys){c={active:c.provider,fallback:true,keys:{[c.provider]:{key:c.key||'',model:c.model||''}}}}
   c.keys=c.keys&&typeof c.keys==='object'?c.keys:{};if(!('fallback' in c))c.fallback=true;return c}

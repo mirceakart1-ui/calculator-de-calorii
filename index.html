@@ -275,9 +275,12 @@ new MutationObserver(()=>document.querySelectorAll('img[data-pid]:not([data-h])'
 
 /* ---------- AI engines ---------- */
 const PROV={
-  anthropic:{name:'Claude (Anthropic)',model:'claude-haiku-5-5',keyUrl:'https://console.anthropic.com/settings/keys'},
-  openai:{name:'ChatGPT (OpenAI)',model:'gpt-6-luna',keyUrl:'https://platform.openai.com/api-keys'},
-  gemini:{name:'Gemini (Google)',model:'gemini-3.6-flash',keyUrl:'https://aistudio.google.com/apikey'}};
+  gemini:{name:'Gemini (Google)',model:'gemini-3.6-flash',keyUrl:'https://aistudio.google.com/apikey',re:/^AIza[0-9A-Za-z_-]{20,}$/,
+    how:'Intră cu contul Google → apasă „Create API key” → apasă iconița de copiere. Cheia începe cu AIza. Are nivel gratuit.'},
+  anthropic:{name:'Claude (Anthropic)',model:'claude-haiku-5-5',keyUrl:'https://console.anthropic.com/settings/keys',re:/^sk-ant-[0-9A-Za-z_-]{20,}$/,
+    how:'Intră în cont → „Create Key” → dă-i un nume → copiază cheia. Începe cu sk-ant-. Ai nevoie de credit la Billing (separat de abonamentul Claude).'},
+  openai:{name:'ChatGPT (OpenAI)',model:'gpt-6-luna',keyUrl:'https://platform.openai.com/api-keys',re:/^sk-(?!ant-)[0-9A-Za-z_-]{20,}$/,
+    how:'Intră în cont → „Create new secret key” → copiază cheia. Începe cu sk-. Ai nevoie de credit la Billing (separat de ChatGPT Plus).'}};
 function cfg(){let c={};try{c=JSON.parse(localStorage.getItem('dc-ai')||'{}')||{}}catch(e){}
   if(c.provider&&!c.keys){c={active:c.provider,fallback:true,keys:{[c.provider]:{key:c.key||'',model:c.model||''}}}}
   c.keys=c.keys&&typeof c.keys==='object'?c.keys:{};if(!('fallback' in c))c.fallback=true;return c}
@@ -762,13 +765,18 @@ const timer=setTimeout(()=>{if(!loaded){$('sync').textContent='Fără conexiune'
 const $=id=>document.getElementById(id);const D=window.DC;
 const say=m=>{const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(say.t);say.t=setTimeout(()=>t.hidden=true,2600)};
 /* AI engines (all three) */
+let opened=null;
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&opened){const c=document.querySelector(`#aiCards [data-p="${opened}"]`);if(c){c.querySelector('[data-tip]').hidden=false;c.scrollIntoView({block:'center',behavior:'smooth'})}opened=null}});
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function cards(){const c=D.cfg();$('aiCards').innerHTML=Object.entries(D.PROV).map(([p,P])=>{const k=c.keys[p]||{};return `<div class="est" data-p="${p}" style="margin-top:12px">
   <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>${esc(P.name)}</b><span class="hint" data-st style="margin:0">${k.key?'conectat':'neconectat'}</span></div>
+  <div class="row2" style="margin-top:10px"><button class="btn" data-get>Obține cheia ↗</button><button class="btn s" data-paste>Lipește cheia</button></div>
+  <p class="hint" data-tip hidden style="font-weight:600;color:var(--acc)">Ai copiat cheia? Apasă „Lipește cheia”.</p>
+  <p class="hint">${esc(P.how)}</p>
+  <details style="margin-top:6px"><summary class="hint" style="cursor:pointer;min-height:32px">Introducere manuală și model</summary>
   <label>Cheie API</label><div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px"><input class="inp" data-k type="password" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(k.key||'')}" aria-label="Cheie API ${esc(P.name)}"><button class="sb" data-show>Arată</button></div>
-  <p class="hint">Cheia de la <a href="${P.keyUrl}" target="_blank" rel="noopener" style="color:var(--acc)">${P.keyUrl.replace('https://','')}</a></p>
   <label>Model (opțional)</label><input class="inp" data-m autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${esc(P.model)}" value="${esc(k.model||'')}" aria-label="Model ${esc(P.name)}">
-  <div class="row2" style="margin-top:10px"><button class="btn s" data-test>Testează</button><button class="btn s" data-clear>Deconectează</button></div></div>`}).join('');
+  <div class="row2" style="margin-top:10px"><button class="btn s" data-test>Testează</button><button class="btn s" data-clear>Deconectează</button></div></details></div>`}).join('');
   $('aiFb').checked=c.fallback!==false;actives(c.active);state()}
 function read(){const c=D.cfg();const keys={};document.querySelectorAll('#aiCards [data-p]').forEach(el=>{const key=el.querySelector('[data-k]').value.trim(),model=el.querySelector('[data-m]').value.trim();if(key)keys[el.dataset.p]={key,model}});
   return{active:$('aiActive').value||c.active,fallback:$('aiFb').checked,keys}}
@@ -777,11 +785,20 @@ function actives(sel){const keys=[...document.querySelectorAll('#aiCards [data-p
 function state(){const c=D.cfg(),o=D.order(c);$('aiState').textContent=o.length?'Activ: '+o.map((p,i)=>(i?'apoi ':'')+D.PROV[p].name).join(', '):'Niciun motor AI conectat. Estimarea din poză și din descriere este oprită.'}
 $('aiCards').addEventListener('input',e=>{if(e.target.matches('[data-k]')){actives($('aiActive').value);const st=e.target.closest('[data-p]').querySelector('[data-st]');st.style.color='';st.textContent=e.target.value.trim()?'conectat (netestat)':'neconectat'}});
 $('aiCards').addEventListener('click',async e=>{const card=e.target.closest('[data-p]');if(!card)return;const p=card.dataset.p,inp=card.querySelector('[data-k]'),stEl=card.querySelector('[data-st]');
+  if(e.target.closest('[data-get]')){opened=p;const w=window.open(D.PROV[p].keyUrl,'dc-key','popup,width=520,height=760');if(!w)location.href=D.PROV[p].keyUrl;card.querySelector('[data-tip]').hidden=false;return}
+  if(e.target.closest('[data-paste]')){let t='';try{t=(await navigator.clipboard.readText()||'').trim()}catch(err){}
+    if(!t){const d=card.querySelector('details');d.open=true;inp.focus();return say('Nu pot citi clipboard-ul. Ține apăsat în câmpul Cheie API → Lipire, apoi Testează.')}
+    const who=Object.keys(D.PROV).find(q=>D.PROV[q].re.test(t));
+    if(!who&&!/^[\x21-\x7e]{20,}$/.test(t))return say('Textul copiat nu pare o cheie API. Copiază din nou cheia.');
+    const target=who?document.querySelector(`#aiCards [data-p="${who}"]`):card;
+    if(who&&who!==p)say('Cheia este pentru '+D.PROV[who].name+' — am pus-o acolo.');
+    target.querySelector('[data-k]').value=t;target.querySelector('[data-tip]').hidden=true;actives($('aiActive').value||who||p);
+    target.querySelector('[data-test]').click();return}
   if(e.target.closest('[data-show]')){inp.type=inp.type==='password'?'text':'password';e.target.textContent=inp.type==='password'?'Arată':'Ascunde'}
   if(e.target.closest('[data-clear]')){inp.value='';card.querySelector('[data-m]').value='';const c=read();D.saveCfg(c);actives(c.active);state();stEl.textContent='neconectat';say(D.PROV[p].name+' deconectat')}
-  if(e.target.closest('[data-test]')){const key=inp.value.trim();if(!key)return say('Lipește cheia API');const b=e.target.closest('[data-test]');b.disabled=true;stEl.textContent='se testează…';
+  if(e.target.closest('[data-test]')){const key=inp.value.trim();if(!key)return say('Lipește cheia API');const b=e.target.closest('[data-test]');b.disabled=true;card.querySelector('details').open=false;stEl.textContent='se testează…';
     const old=D.cfg();const c=read();c.keys[p]={key,model:card.querySelector('[data-m]').value.trim()};D.saveCfg(c);
-    try{await D.ask('Răspunde doar cu JSON: {"ok":true}',{only:p});stEl.textContent='funcționează';stEl.style.color='var(--ok)';actives($('aiActive').value||p);D.saveCfg(read());state()}
+    try{await D.ask('Răspunde doar cu JSON: {"ok":true}',{only:p});stEl.textContent='funcționează';stEl.style.color='var(--ok)';const had=D.order(old).length;actives(had?($('aiActive').value||p):p);D.saveCfg(read());state();say(D.PROV[p].name+' conectat și salvat')}
     catch(err){D.saveCfg(old);stEl.textContent='eroare: '+(err&&err.code==='bad_key'?'cheie respinsă':err&&err.code==='bad_request'?'model invalid':err&&err.code==='network'?'fără conexiune':err&&err.code==='rate_limited'?'limită/credit epuizat':'nu răspunde');stEl.style.color='var(--bad)'}
     finally{b.disabled=false}}});
 $('aiSave').onclick=()=>{const c=read();if(c.active&&!c.keys[c.active])c.active=Object.keys(c.keys)[0]||'';D.saveCfg(c)?say(Object.keys(c.keys).length?'Motoare salvate':'Toate motoarele deconectate'):say('Nu s-a putut salva');actives(c.active);state()};
