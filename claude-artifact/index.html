@@ -403,11 +403,11 @@ function bindMeal(id){$(id).onclick=e=>{const b=e.target.closest('[data-m]');if(
 const defMeal=()=>cur===today()?mealFor(hourOf()):'pranz';
 
 /* ---------- photos ---------- */
-async function shrink(file){
+async function shrink(file,M=1280,qy=.82){
   const url=URL.createObjectURL(file);
   try{const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});
-    const M=1280,s=Math.min(1,M/Math.max(img.naturalWidth,img.naturalHeight));const c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*s);c.height=Math.round(img.naturalHeight*s);
-    c.getContext('2d').drawImage(img,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(b=>r(b||file),'image/jpeg',.82))}
+    const s=Math.min(1,M/Math.max(img.naturalWidth,img.naturalHeight));const c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*s);c.height=Math.round(img.naturalHeight*s);
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(b=>r(b||file),'image/jpeg',qy))}
   catch(e){return file}finally{URL.revokeObjectURL(url)}}
 async function uploadPhoto(blob){if(!assets||!blob)return null;try{const r=await assets.upload(blob,{type:'image/jpeg'});return r.id}catch(e){toast('Poza nu s-a putut salva ('+(e&&e.code||'eroare')+'). Alimentele se salvează fără poză.');return null}}
 let pickCb=null;
@@ -507,16 +507,17 @@ function openPhoto(blob){
   const estimate=async()=>{
     const desc=$('pDesc').value.trim();if(!blob&&!desc)return toast('Scrie ce ai mâncat');
     ctl=new AbortController();$('pEst').disabled=true;
-    $('pState').innerHTML=`<div class="spin"><i></i><span>${blob?'Analizez poza…':'Calculez…'}</span><button class="sb" id="pStop" style="margin-left:auto">Oprește</button></div>`;$('pStop').onclick=()=>ctl&&ctl.abort();
+    $('pState').innerHTML=`<div class="spin"><i></i><span>${blob?'Analizez poza…':'Calculez…'} <b class="num" id="pSec">0 s</b></span><button class="sb" id="pStop" style="margin-left:auto">Oprește</button></div>`;const t0=Date.now(),tick=setInterval(()=>{const e=$('pSec');if(e)e.textContent=Math.round((Date.now()-t0)/1000)+' s';else clearInterval(tick)},500);$('pStop').onclick=()=>ctl&&ctl.abort();
     const prompt=`Ești un asistent care estimează caloriile unei mese pentru un jurnal alimentar românesc.
 ${blob?'Imaginea atașată arată masa. Identifică fiecare aliment vizibil și estimează porția din imagine.':'Utilizatorul a descris masa în text.'}
 ${desc?'Descrierea utilizatorului: """'+desc.slice(0,800)+'"""':''}
-Valori de referință pe care utilizatorul le folosește (preferă-le când se potrivesc): ${names.slice(0,4000)}.
+Valori de referință pe care utilizatorul le folosește (preferă-le când se potrivesc): ${names.slice(0,1500)}.
 Reguli: nume scurte în română; cantitatea în g, ml sau buc; kcal = total pentru porția estimată, număr întreg; nu inventa alimente care nu se văd sau nu sunt descrise; dacă nu e mâncare, întoarce items gol.
 Alege "icon" din lista: ${ICK.join(', ')}.
 Răspunde DOAR cu JSON: {"items":[{"name":"Orez alb fiert","quantity":150,"unit":"g","kcal":195,"icon":"orez"}],"note":"o propoziție scurtă despre incertitudine"}`;
     try{
-      const res=await sample.json(prompt,{signal:ctl.signal,images:blob&&canImg?[blob]:undefined,modelTier:'default'});
+      const small=blob&&canImg?await shrink(blob,896,.78):null;
+      const res=await sample.json(prompt,{signal:ctl.signal,images:small?[small]:undefined,modelTier:'quick'});
       const its=Array.isArray(res&&res.items)?res.items:[];
       const got=its.slice(0,15).map(x=>({name:String(x&&x.name||'').slice(0,80),quantity:Math.max(0,+x.quantity||0)||1,unit:UNITS.includes(x&&x.unit)?x.unit:'g',kcal:Math.max(0,Math.round(+x.kcal||0)),icon:IC[x&&x.icon]?x.icon:guessIcon(x&&x.name||''),on:true,ai:true})).filter(r=>r.name);
       rows=[...rows.filter(r=>!r.ai&&r.name),...got];draw();
@@ -526,7 +527,7 @@ Răspunde DOAR cu JSON: {"items":[{"name":"Orez alb fiert","quantity":150,"unit"
       else if(['not_granted','sampling_disabled','not_declared','capability_disabled','capability_removed'].includes(c)){$('pEst').hidden=true;$('pNoAi').hidden=false;$('pState').innerHTML='';if(!rows.length)$('pAdd').click()}
       else if(c==='images_unavailable'){canImg=false;$('pState').innerHTML='<p class="hint">Poza nu poate fi analizată aici. Scrie o descriere și apasă din nou.</p>'}
       else $('pState').innerHTML=`<p class="hint">${c==='rate_limited'?'Prea multe cereri acum. Încearcă puțin mai târziu.':c==='refused'?'Nu am putut analiza această poză.':'Estimarea nu a reușit. Încearcă din nou.'}</p>`}
-    finally{ctl=null;if($('pEst'))$('pEst').disabled=false}};
+    finally{clearInterval(tick);ctl=null;if($('pEst'))$('pEst').disabled=false}};
   $('pEst').onclick=estimate;
   $('pOk').onclick=async()=>{const on=rows.filter(r=>r.on&&r.name.trim()&&r.quantity>0);if(!on.length)return toast('Completează numele și cantitatea');
     const d=cur,meal=selMeal,t=nowISO();$('pOk').disabled=true;const ph=photo;closeSheet();

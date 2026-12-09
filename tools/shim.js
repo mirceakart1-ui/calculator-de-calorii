@@ -40,7 +40,7 @@ new MutationObserver(()=>document.querySelectorAll('img[data-pid]:not([data-h])'
 
 /* ---------- AI engines ---------- */
 const PROV={
-  gemini:{name:'Gemini (Google) — GRATUIT',model:'gemini-3.5-flash',free:['gemini-3.5-flash','gemini-2.5-flash','gemini-3.1-flash-lite','gemini-2.5-flash-lite'],keyUrl:'https://aistudio.google.com/apikey',re:/^AIza[0-9A-Za-z_-]{20,}$/,
+  gemini:{name:'Gemini (Google) — GRATUIT',model:'gemini-3.1-flash-lite',free:['gemini-3.1-flash-lite','gemini-3.5-flash','gemini-2.5-flash-lite','gemini-2.5-flash'],keyUrl:'https://aistudio.google.com/apikey',re:/^AIza[0-9A-Za-z_-]{20,}$/,
     how:'Gratuit, fără card. Apeși „Obține cheia”, intri cu Gmail-ul, apeși „Create API key”, copiezi cheia (începe cu AIza), revii și apeși „Lipește cheia”. Pe nivelul gratuit Google poate folosi pozele trimise ca să-și îmbunătățească produsele.'},
   openrouter:{name:'OpenRouter (Claude, GPT, Gemini — un singur cont)',model:'~anthropic/claude-haiku-latest',keyUrl:'https://openrouter.ai/settings/keys',re:/^sk-or-[0-9A-Za-z_-]{20,}$/,login:true,
     models:['~anthropic/claude-haiku-latest','~anthropic/claude-sonnet-latest','~openai/gpt-sol-latest'],
@@ -62,10 +62,11 @@ function parseJSON(t){t=String(t||'').trim();try{return JSON.parse(t)}catch(e){}
   const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a>=0&&b>a){try{return JSON.parse(t.slice(a,b+1))}catch(e){}}
   throw{code:'invalid_json',message:'Răspuns invalid',text:t}}
 let last=null;
+const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 async function ask(prompt,o={}){const c=cfg();const ord=o.only?[o.only]:order(c);if(!ord.length)throw{code:'no_key',message:'Niciun motor AI configurat'};
   let err=null;for(const p of ord){const k=c.keys[p]||{};if(!k.key&&!o.only){continue}
-    const models=k.model?[k.model.trim()]:(PROV[p].free||[PROV[p].model]);
-    for(const m of models){try{const t=await askOne(p,k.key||'',m,prompt,o);last=p;return t}
+    let models=k.model?[k.model.trim()]:(PROV[p].free||[PROV[p].model]);const good=lsGet('dc-ok-'+p);if(!k.model&&good&&models.includes(good))models=[good,...models.filter(x=>x!==good)];
+    for(const m of models){try{const t=await askOne(p,k.key||'',m,prompt,o);last=p;if(!k.model)lsSet('dc-ok-'+p,m);return t}
       catch(e){if(e&&e.code==='cancelled')throw e;err=e;if(e)e.provider=PROV[p].name;if(!(e&&(e.code==='bad_request'||e.code==='rate_limited')))break}}}
   throw err||{code:'no_key',message:'Niciun motor AI configurat'}}
 async function askOne(provider,key,model,prompt,{signal,images}={}){
@@ -75,7 +76,7 @@ async function askOne(provider,key,model,prompt,{signal,images}={}){
   try{
     if(c.provider==='anthropic'){
       r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal,headers:{'content-type':'application/json','x-api-key':c.key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-        body:JSON.stringify({model,max_tokens:2000,messages:[{role:'user',content:[...imgs.map(i=>({type:'image',source:{type:'base64',media_type:i.mt,data:i.data}})),{type:'text',text:prompt}]}]})});
+        body:JSON.stringify({model,max_tokens:1200,messages:[{role:'user',content:[...imgs.map(i=>({type:'image',source:{type:'base64',media_type:i.mt,data:i.data}})),{type:'text',text:prompt}]}]})});
       j=await r.json().catch(()=>({}));if(r.ok)return(j.content||[]).filter(x=>x.type==='text').map(x=>x.text).join('\n');
     }else if(c.provider==='openai'){
       r=await fetch('https://api.openai.com/v1/responses',{method:'POST',signal,headers:{'content-type':'application/json','authorization':'Bearer '+c.key},
@@ -87,9 +88,11 @@ async function askOne(provider,key,model,prompt,{signal,images}={}){
       j=await r.json().catch(()=>({}));if(r.ok&&!j.error){const m=(j.choices||[])[0]?.message?.content;return Array.isArray(m)?m.map(x=>x.text||'').join('\n'):String(m||'')}
       if(r.ok&&j.error){r={status:j.error.code===401?401:j.error.code===402?429:400}}
     }else if(c.provider==='gemini'){
-      r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',signal,headers:{'content-type':'application/json','x-goog-api-key':c.key},
-        body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt},...imgs.map(i=>({inline_data:{mime_type:i.mt,data:i.data}}))]}],generationConfig:{responseMimeType:'application/json'}})});
-      j=await r.json().catch(()=>({}));if(r.ok)return((j.candidates||[])[0]?.content?.parts||[]).map(p=>p.text||'').join('\n');
+      const tk='dc-nothink-'+model,useT=!lsGet(tk);
+      const call=t=>fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',signal,headers:{'content-type':'application/json','x-goog-api-key':c.key},
+        body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt},...imgs.map(i=>({inline_data:{mime_type:i.mt,data:i.data}}))]}],generationConfig:{responseMimeType:'application/json',maxOutputTokens:1500,...(t?{thinkingConfig:{thinkingLevel:'low'}}:{})}})});
+      r=await call(useT);j=await r.json().catch(()=>({}));
+      if(useT&&r.status===400&&/think/i.test(JSON.stringify(j))){lsSet(tk,'1');r=await call(false);j=await r.json().catch(()=>({}))}if(r.ok)return((j.candidates||[])[0]?.content?.parts||[]).map(p=>p.text||'').join('\n');
     }else throw{code:'no_key',message:'Furnizor necunoscut'};
   }catch(e){if(e&&e.name==='AbortError')throw{code:'cancelled',message:'Oprit'};if(e&&e.code)throw e;throw{code:'network',message:'Nu se poate contacta serverul AI. Verifică internetul.'}}
   const msg=(j&&(j.error&&(j.error.message||j.error.type)))||('HTTP '+r.status);

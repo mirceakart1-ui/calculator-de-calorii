@@ -44,7 +44,7 @@ Activ la: https://mirceakart1-ui.github.io/calculator-de-calorii/
 | OpenRouter | butonul Conectează-te (automat) | `~anthropic/claude-haiku-latest` |
 | Claude (Anthropic) | https://console.anthropic.com/settings/keys | `claude-haiku-5-5` |
 | ChatGPT (OpenAI) | https://platform.openai.com/api-keys | `gpt-6-luna` |
-| Gemini (Google) — **gratuit** | https://aistudio.google.com/apikey | `gemini-3.5-flash` (apoi automat `gemini-2.5-flash`, `gemini-3.1-flash-lite`, `gemini-2.5-flash-lite`) |
+| Gemini (Google) — **gratuit** | https://aistudio.google.com/apikey | `gemini-3.1-flash-lite` (rapid; apoi automat `gemini-3.5-flash`, `gemini-2.5-flash-lite`, `gemini-2.5-flash`) |
 
 Cheia se salvează doar în browserul telefonului și se trimite direct furnizorului ales. Abonamentele Claude Pro, ChatGPT Plus sau Gemini Advanced nu dau acces API: cheia API se plătește separat, după utilizare (Gemini are și un nivel gratuit). Modelul se poate schimba în câmpul „Model”.
 
